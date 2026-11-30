@@ -85,7 +85,7 @@ var UNITS = {
 
 // Change this text whenever the code of doPost changes: the health check compares it with what the published web app answers,
 // so it can tell you that the saved code has not been deployed as a new version yet.
-var CODE_VERSION = '2026-11-27.1';
+var CODE_VERSION = '2026-11-30.1';
 
 // ---------------------------------------------------------------- saving results
 
@@ -145,7 +145,8 @@ function doPost(e) {
     if (d.action === 'gboraldelete') return gbOralDeleteReply_(d);     // teacher-only: delete one oral grade
     if (d.action === 'gboralbulk') return gbOralBulkReply_(d);         // teacher-only: oral grades of several pupils at once (one topic and date)
     if (d.action === 'gbpupil') return gbPupilReply_(d);
-    if (d.action === 'gbea') return gbEaReply_(d);                     // teacher-only: tick / untick "already in eAsistent" for chosen grades               // teacher-only: one pupil's grades in every school year
+    if (d.action === 'gbea') return gbEaReply_(d);
+    if (d.action === 'rsusage') return rsUsageReply_(d);               // teacher-only (admin): how often each colleague opened each part of the site                     // teacher-only: tick / untick "already in eAsistent" for chosen grades               // teacher-only: one pupil's grades in every school year
     if (d.action === 'ping') return out_({ ok: true, v: CODE_VERSION });   // no data; used by "Check that everything works" in the Sheet menu
     var who = verify_(d.token);
     if (!who) return out_({ ok: false, error: 'token' });
@@ -449,6 +450,7 @@ function hwProgress_(a, results, email, keys) {
 function pupilHomeReply_(d) {
   var who = verify_(d.token);
   if (!who) return out_({ ok: false, error: 'token' });
+  if (rsIsStaff_(who.email)) rsVisit_(who.email, 'ex');          // English exercises: only staff accounts are counted, never pupils
   var hw = null, prog = null;
   try { hw = JSON.parse(homeworkReply_(d).getContent()); } catch (e) { hw = { ok: false }; }
   try { prog = JSON.parse(myProgressReply_(d).getContent()); } catch (e2) { prog = { ok: false }; }
@@ -2537,6 +2539,7 @@ function rsHomeReply_(d) {
   if (!who) return out_({ ok: false, error: 'token' });
   var me = rsWho_(who.email);
   if (!me.roles.length) return out_({ ok: false, error: 'access' });
+  rsVisit_(who.email, 'home');
   var s = rsSettings_(), open = s.rezultati_odprti.toLowerCase().split(/[\s,;]+/).filter(String);
   var month = null, code = String(s.strategija_meseca || '').toUpperCase();
   if (/^ST\d{2}$/.test(code)) {
@@ -2556,6 +2559,7 @@ function rsGuideReply_(d) {
   var who = verify_(d.token);
   if (!who) return out_({ ok: false, error: 'token' });
   if (!rsWho_(who.email).roles.length) return out_({ ok: false, error: 'access' });
+  rsVisit_(who.email, 'guide');
   var sh = SpreadsheetApp.getActive().getSheetByName(RS_GUIDE), parts = {};
   if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 3).getValues().forEach(function (r) { parts[String(r[0])] = String(r[1]); parts._t = String(r[2]); });
   if (!parts.html) return out_({ ok: true, empty: true });
@@ -2670,6 +2674,7 @@ function rsPickReply_(d) {
   if (!who) return out_({ ok: false, error: 'token' });
   var me = rsWho_(who.email);
   if (!me.roles.length) return out_({ ok: false, error: 'access' });
+  rsVisit_(who.email, 'pick');
   var sh = SpreadsheetApp.getActive().getSheetByName(RS_GUIDE), strat = [];
   if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(function (r) { if (String(r[0]) === 'strategije') { try { strat = JSON.parse(String(r[1])); } catch (e) {} } });
   var p = rsPickData_();
@@ -2710,6 +2715,7 @@ function rsGuideStrat_() {
 }
 function rsPickReviewReply_(d) {
   var me = rsTeam_(d); if (me.error) return out_({ ok: false, error: me.error });
+  rsVisit_(me.email, 'review');
   var p = rsPickData_(), notes = [], sh = SpreadsheetApp.getActive().getSheetByName(RS_NOTES);
   if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, RS_NOTES_HEADER.length).getValues().forEach(function (r) {
     if (!r[0]) return;
@@ -2814,6 +2820,7 @@ function rsObsReply_(d) {
   var who = verify_(d.token);
   if (!who) return out_({ ok: false, error: 'token' });
   if (!rsWho_(who.email).roles.length) return out_({ ok: false, error: 'access' });
+  rsVisit_(who.email, 'obs');
   var rw = rsWho_(who.email), team = rw.roles.indexOf('skupina') >= 0;
   var ss = obsBook_(false), me = String(who.email).toLowerCase(), year = schoolYear_(new Date()), mine = [];
   var sh = ss && ss.getSheetByName('Opazovanja');
@@ -3012,6 +3019,57 @@ function rsPlanDeleteReply_(d) {
   return out_({ ok: true, unlinked: unlinked });
 }
 
+// Teacher activity (30 Nov 2026, decision of the teacher, agreed with the school): per colleague, with names, only the admin sees it.
+// One row per day, person and part of the site (opened at least once that day); hidden tab RS_Obiski of this Sheet. English exercises are
+// counted only for staff accounts (access list or TEACHER_EMAILS), never for pupils. Kept for the school year (see DATA-PROTECTION.md).
+var RS_VISITS = 'RS_Obiski', RS_VISITS_HEADER = ['Datum', 'E-naslov', 'Del'];
+var RS_PARTS = [['home', 'Domača stran'], ['guide', 'Priročnik'], ['pick', 'Izbira strategije'], ['obs', 'Opazovalni list'], ['results', 'Rezultati'],
+                ['zbor', 'Predstavitev za zbor'], ['review', 'Pregled Izbire'], ['meet', 'Sestanki SZS'], ['ex', 'Angleške vaje']];
+function rsVisit_(email, part) {
+  try {
+    var e = String(email || '').toLowerCase(); if (!e) return;
+    var day = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'), key = 'vis|' + day + '|' + e + '|' + part, c = CacheService.getScriptCache();
+    if (c.get(key)) return;                                         // already counted today (duplicates after a cache loss are removed when read)
+    rsSheet_(RS_VISITS, RS_VISITS_HEADER).appendRow([day, e, part]);
+    c.put(key, '1', 21600);
+  } catch (err) {}
+}
+function rsIsStaff_(email) {
+  var e = String(email || '').toLowerCase(), c = CacheService.getScriptCache(), k = 'staff|' + e, v = c.get(k);
+  if (v) return v === '1';
+  var yes = isTeacher_(e) || rsAccessRows_().some(function (r) { return r.email === e; });
+  c.put(k, yes ? '1' : '0', 21600); return yes;
+}
+// d.from, d.to 'yyyy-MM-dd' (empty = everything): per person the days with a visit per part, the last visit, saved plans and observations,
+// and finished English exercises (Results and Puzzles tabs) in that time
+function rsUsageReply_(d) {
+  var who = verify_(d.token); if (!who || !isTeacher_(who.email)) return out_({ ok: false, error: 'token' });
+  var ok = function (x) { return /^\d{4}-\d{2}-\d{2}$/.test(String(x || '')); }, from = ok(d.from) ? String(d.from) : '0000-00-00', to = ok(d.to) ? String(d.to) : '9999-12-31';
+  var inR = function (day) { return day >= from && day <= to; }, day = function (v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : String(v || '').slice(0, 10); };
+  var P = {}, person = function (e) { return P[e] = P[e] || { name: '', roles: [], days: {}, parts: {}, last: '', plans: 0, obs: 0, ex: 0 }; };
+  rsAccessRows_().forEach(function (r) { var x = person(r.email); if (!x.name && r.name) x.name = r.name; var role = r.role + (r.cls ? ' ' + r.cls : ''); if (x.roles.indexOf(role) < 0) x.roles.push(role); });
+  String(PropertiesService.getScriptProperties().getProperty('TEACHER_EMAILS') || '').split(/[\s,;]+/).filter(String).forEach(function (e) { var x = person(e.toLowerCase()); if (x.roles.indexOf('admin') < 0) x.roles.unshift('admin'); });
+  var first = '', vs = SpreadsheetApp.getActive().getSheetByName(RS_VISITS), seen = {};
+  if (vs && vs.getLastRow() > 1) vs.getRange(2, 1, vs.getLastRow() - 1, 3).getValues().forEach(function (r) {
+    var dd = day(r[0]), e = String(r[1]).toLowerCase(), part = String(r[2]); if (!e || !dd) return;
+    if (!first || dd < first) first = dd;
+    if (!P[e] || !inR(dd) || seen[dd + e + part]) return; seen[dd + e + part] = 1;
+    var x = P[e]; x.parts[part] = (x.parts[part] || 0) + 1; x.days[dd] = 1; if (dd > x.last) x.last = dd;
+  });
+  var ob = obsBook_(false);
+  if (ob) {
+    planRows_(ob).forEach(function (r) { var e = String(r[4]).toLowerCase(); if (P[e] && inR(day(r[1]))) P[e].plans++; });
+    var os = ob.getSheetByName('Opazovanja');
+    if (os && os.getLastRow() > 1) os.getRange(2, 1, os.getLastRow() - 1, 5).getValues().forEach(function (r) { var e = String(r[4]).toLowerCase(); if (P[e] && inR(day(r[1]))) P[e].obs++; });
+  }
+  [SHEET, PSHEET].forEach(function (n) {
+    var sh = SpreadsheetApp.getActive().getSheetByName(n);
+    if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 2).getValues().forEach(function (r) { var e = String(r[1]).toLowerCase(); if (P[e] && r[0] instanceof Date && inR(day(r[0]))) P[e].ex++; });
+  });
+  var people = Object.keys(P).map(function (e) { var x = P[e]; return { name: x.name || e.split('@')[0], roles: x.roles, parts: x.parts, days: Object.keys(x.days).length, last: x.last, plans: x.plans, obs: x.obs, ex: x.ex }; });
+  return out_({ ok: true, parts: RS_PARTS, people: people, from: from, to: to, since: first, today: Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd') });
+}
+
 // health check part
 // Questionnaire results for team/rezultati/ (decision of the teacher, 11 Nov 2026: real answers, live while the questionnaire runs).
 // Reads the separate survey Sheet (script property SURVEY_SHEET_ID, tab Vprasalnik, written by the form trigger of the project
@@ -3031,12 +3089,14 @@ var RS_RES_CODES = /^(N\d|D\d|S0|S3|M\d|R\d|P1)$/;
 function rsResultsView_(d) {
   var who = verify_(d.token); if (!who) return { error: 'token' };
   var me = rsWho_(who.email);
+  var meEmail = String(who.email).toLowerCase();
   if (!me.roles.length) return { error: 'access' };
   var open = rsSettings_().rezultati_odprti.toLowerCase().split(/[\s,;]+/).filter(String);
   var has = function (r) { return me.roles.indexOf(r) >= 0 && (r === 'skupina' || open.indexOf(r) >= 0 || open.indexOf('vsi') >= 0); };
   var v = { team: has('skupina'), principal: has('ravnatelj'), own: has('razrednik') ? me.classes.slice() : [], teacher: has('ucitelj') };
   if (!v.team && !v.principal && !v.own.length && !v.teacher) return { error: 'closed' };
   v.allClasses = v.team || v.principal;
+  v.email = meEmail;
   return v;
 }
 // {g: {email: {p1: {JEZ: 4.25, …, vsi: 4.1}, p2: …, konec: …}}, size: {class: pupils}, imported, periods} for one school year
@@ -3069,6 +3129,7 @@ function rsNameFromEmail_(e) {
 }
 function rsResultsReply_(d) {
   var view = rsResultsView_(d); if (view.error) return out_({ ok: false, error: view.error });
+  rsVisit_(view.email, d.page === 'zbor' ? 'zbor' : 'results'); delete view.email;
   var id = PropertiesService.getScriptProperties().getProperty('SURVEY_SHEET_ID'), book = null;
   try { book = id ? SpreadsheetApp.openById(id) : null; } catch (e) {}
   var sh = book && book.getSheetByName('Vprasalnik');
@@ -3158,6 +3219,7 @@ function rsMeetList_() {
 }
 function rsMeetReply_(d) {
   var me = rsSzs_(d); if (me.error) return out_({ ok: false, error: me.error });
+  rsVisit_(me.email, 'meet');
   return out_({ ok: true, name: me.name, members: rsSzsMembers_(), meetings: rsMeetList_() });
 }
 function rsMeetSaveReply_(d) {

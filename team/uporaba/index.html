@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Uporaba strani</title>
+<style>
+  /* Teacher activity (30 Nov 2026, decision of the teacher, agreed with the school): how often each colleague opened each part of the
+     site – one visit per part per day – plus saved plans, observations and finished English exercises. Only the admin account gets
+     the data (action rsusage); nothing about pupils. */
+  :root {
+    --bg: #141418; --card: #1f1f26; --ink: #f2efe9; --muted: #a39f95; --line: #34343e; --field: #14141a;
+    --accent: #ff8a1f; --good: #34c06d; --bad: #ff5a5a; --radius: 14px; --h1: #2a2a33; --h2: #24432f; --h3: #1f6b3d;
+  }
+  body.light {
+    --bg: #f6f4ef; --card: #ffffff; --ink: #1f2a37; --muted: #6b7280; --line: #e5e1d8; --field: #ffffff;
+    --accent: #e8710a; --good: #1f9d55; --bad: #d64545; --h1: #f1f5ef; --h2: #cfe9d6; --h3: #93d3a6;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  .wrap { max-width: 1200px; margin: 0 auto; padding: 16px; }
+  .top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 8px; }
+  .top .sp { flex: 1; }
+  h1 { margin: 0; font-size: 22px; }
+  .btn { background: var(--field); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; font: inherit; cursor: pointer; text-decoration: none; display: inline-block; }
+  .btn:hover { border-color: var(--accent); }
+  .btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); font-weight: 600; }
+  .muted { color: var(--muted); } .small { font-size: 13px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; margin-top: 14px; }
+  #login { text-align: center; padding: 40px 14px; } #app { display: none; }
+  .bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+  input[type=date] { background: var(--field); color: var(--ink); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font: inherit; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin-top: 12px; }
+  .tile { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+  .tile b { display: block; font-size: 26px; line-height: 1.1; }
+  .tw { overflow-x: auto; margin-top: 10px; }
+  table { border-collapse: collapse; width: 100%; min-width: 980px; font-size: 14px; }
+  th, td { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; cursor: pointer; user-select: none; vertical-align: bottom; white-space: normal; }
+  th:hover { color: var(--accent); }
+  th.on { color: var(--accent); }
+  td.l, th.l { text-align: left; }
+  td.n0 { color: var(--muted); }
+  td.h1 { background: var(--h1); } td.h2 { background: var(--h2); } td.h3 { background: var(--h3); }
+  tr.none td { color: var(--muted); }
+  .role { font-size: 12px; color: var(--muted); }
+  @media print {
+    body, body.light { background: #fff; color: #000; } .wrap { max-width: none; padding: 0; }
+    .noprint, .top .btn { display: none !important; }
+    .card { border: 0; padding: 0; } table { min-width: 0; font-size: 10px; } th { color: #000; }
+    td.h1, td.h2, td.h3 { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+</head>
+<body>
+<script src="../../exercises/tracking.js"></script>
+<div class="wrap">
+  <div class="top">
+    <h1>📈 Uporaba strani</h1><span class="sp"></span>
+    <a class="btn" href="../">← Samouravnavanje učenja</a>
+    <button class="btn" id="theme">Svetlo / temno</button>
+  </div>
+  <p class="muted">Kako pogosto so sodelavci odprli posamezne dele strani: en obisk na del strani na dan. Vidi samo skrbnik.</p>
+  <div id="login" class="card">
+    <p id="loginMsg" class="muted">Prijavite se s šolskim Google računom.</p>
+    <div id="slot" style="display:inline-block"></div>
+  </div>
+  <div id="app">
+    <div class="card noprint">
+      <div class="bar">
+        <b>Obdobje</b>
+        <button class="btn" data-r="week">Ta teden</button><button class="btn" data-r="month">Ta mesec</button>
+        <button class="btn" data-r="year">Šolsko leto</button><button class="btn" data-r="all">Vse</button>
+        <input type="date" id="from" aria-label="od"> – <input type="date" id="to" aria-label="do">
+        <span class="sp" style="flex:1"></span>
+        <button class="btn" id="print">🖨 Natisni</button>
+      </div>
+      <p class="small muted" id="since" style="margin:8px 0 0"></p>
+    </div>
+    <div class="card">
+      <div id="head"></div>
+      <div class="tiles" id="tiles"></div>
+      <div class="tw"><table id="tbl"></table></div>
+      <p class="small muted" style="margin-top:8px">Številke pri delih strani = število dni, ko je učitelj ta del odprl vsaj enkrat. »Dni« = dnevi s katerim koli obiskom.
+        Priprave in opazovanja = shranjena v obdobju; rešene vaje = angleške vaje, ki jih je učitelj s prijavo rešil do konca. Kliknite naslov stolpca za razvrščanje.</p>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  'use strict';
+  const $ = s => document.querySelector(s);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const ymd = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  const fmt = s => s && s.length === 10 ? Number(s.slice(8)) + '. ' + Number(s.slice(5, 7)) + '. ' + s.slice(0, 4) : '';
+  let D = null, loaded = false, range = 'year', sortKey = 'days', sortDir = -1;
+
+  const api = async (action, extra) => {
+    const token = Track.token(); if (!token) throw new Error('token');
+    const r = await fetch(Track.config.endpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, token }, extra || {})) });
+    return r.json();
+  };
+  const setRange = r => {
+    range = r; const t = new Date(); let a = '', z = ymd(t);
+    if (r === 'week') { const m = new Date(t); m.setDate(t.getDate() - ((t.getDay() + 6) % 7)); a = ymd(m); }
+    else if (r === 'month') a = ymd(new Date(t.getFullYear(), t.getMonth(), 1));
+    else if (r === 'year') a = ymd(new Date(t.getMonth() >= 8 ? t.getFullYear() : t.getFullYear() - 1, 8, 1));
+    else { a = ''; z = ''; }
+    $('#from').value = a; $('#to').value = z;
+    document.querySelectorAll('[data-r]').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.r === r)));
+  };
+  const load = async () => {
+    $('#head').textContent = 'Nalagam …';
+    let j = null; try { j = await api('rsusage', { from: $('#from').value, to: $('#to').value }); } catch (e) {}
+    if (!j || !j.ok) { $('#head').textContent = j && j.error === 'token' ? 'To je samo za skrbnika (ali pa je prijava potekla).' : 'Podatkov ni mogoče naložiti.'; return; }
+    D = j; draw();
+  };
+  const draw = () => {
+    const parts = D.parts, people = D.people.slice();
+    $('#since').textContent = D.since ? 'Obiski se beležijo od ' + fmt(D.since) + '. Prej ni podatkov.' : 'Obiskov še ni (beleženje se začne zdaj).';
+    $('#head').innerHTML = ''; $('#head').append(el('b', '', D.from === '0000-00-00' ? 'Vse obdobje' : fmt(D.from) + ' – ' + fmt(D.to)));
+    const active = people.filter(p => p.days), tiles = $('#tiles'); tiles.innerHTML = '';
+    const tile = (v, l) => { const t = el('div', 'tile'); t.append(el('b', '', String(v)), el('span', 'small muted', l)); tiles.append(t); };
+    tile(active.length + ' / ' + people.length, 'učiteljev z vsaj enim obiskom');
+    tile(people.reduce((s, p) => s + p.days, 0), 'dni z obiski (vsi skupaj)');
+    parts.filter(([k]) => ['pick', 'obs', 'ex'].includes(k)).forEach(([k, l]) => tile(people.filter(p => p.parts[k]).length, 'jih je odprlo: ' + l.toLowerCase()));
+    tile(people.reduce((s, p) => s + p.plans, 0) + ' / ' + people.reduce((s, p) => s + p.obs, 0), 'shranjenih priprav / opazovanj');
+    // table, sortable
+    const cols = [['name', 'Učitelj', 'l'], ['days', 'Dni', '']].concat(parts.map(([k, l]) => ['p:' + k, l, ''])).concat([['plans', 'Priprave', ''], ['obs', 'Opazovanja', ''], ['ex', 'Rešene vaje', ''], ['last', 'Zadnji obisk', '']]);
+    const val = (p, k) => k === 'name' ? p.name : k.startsWith('p:') ? (p.parts[k.slice(2)] || 0) : p[k] || (k === 'last' ? '' : 0);
+    people.sort((a, b) => { const x = val(a, sortKey), y = val(b, sortKey); return (x < y ? -1 : x > y ? 1 : 0) * sortDir || a.name.localeCompare(b.name, 'sl'); });
+    const t = $('#tbl'); t.innerHTML = '';
+    const hr = el('tr'); cols.forEach(([k, l, c]) => { const th = el('th', (c ? c + ' ' : '') + (sortKey === k ? 'on' : ''), l + (sortKey === k ? (sortDir < 0 ? ' ▼' : ' ▲') : ''));
+      th.onclick = () => { if (sortKey === k) sortDir = -sortDir; else { sortKey = k; sortDir = k === 'name' ? 1 : -1; } draw(); }; hr.append(th); }); t.append(hr);
+    const max = Math.max(1, ...people.map(p => Math.max(0, ...Object.values(p.parts))));
+    people.forEach(p => {
+      const tr = el('tr', p.days ? '' : 'none'), nm = el('td', 'l'); nm.append(document.createTextNode(p.name + ' '), el('span', 'role', p.roles.join(', '))); tr.append(nm);
+      tr.append(el('td', p.days ? '' : 'n0', String(p.days)));
+      parts.forEach(([k]) => { const v = p.parts[k] || 0, h = !v ? '' : v / max > 0.66 ? ' h3' : v / max > 0.33 ? ' h2' : ' h1'; tr.append(el('td', (v ? '' : 'n0') + h, v ? String(v) : '·')); });
+      ['plans', 'obs', 'ex'].forEach(k => tr.append(el('td', p[k] ? '' : 'n0', p[k] ? String(p[k]) : '·')));
+      tr.append(el('td', p.last ? '' : 'n0', p.last ? fmt(p.last) : 'še ni'));
+      t.append(tr);
+    });
+  };
+
+  document.querySelectorAll('[data-r]').forEach(b => b.onclick = () => { setRange(b.dataset.r); load(); });
+  ['#from', '#to'].forEach(s => $(s).onchange = () => { document.querySelectorAll('[data-r]').forEach(b => b.setAttribute('aria-pressed', 'false')); load(); });
+  $('#print').onclick = () => window.print();
+  $('#theme').onclick = () => { document.body.classList.toggle('light'); try { localStorage.setItem('board.light', document.body.classList.contains('light') ? '1' : ''); } catch (e) {} };
+  try { if (localStorage.getItem('board.light')) document.body.classList.add('light'); } catch (e) {}
+  const start = () => { if (!Track.token() || loaded) return; loaded = true; $('#login').style.display = 'none'; $('#app').style.display = 'block'; setRange('year'); load(); };
+  if (window.Track && Track.enabled) {
+    Track.onChange(() => { if (Track.token()) start(); });
+    Track.init(() => { if (Track.token()) start(); else Track.button($('#slot')); });
+  } else $('#loginMsg').textContent = 'Prijava ni nastavljena.';
+})();
+</script>
+</body>
+</html>
