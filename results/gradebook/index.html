@@ -355,9 +355,9 @@ label.chip input { margin: 0; vertical-align: -1px; }
     rounds.forEach(({ o, list }) => {
       const d = el('div', 'q'); d.append(el('b', '', (o.topic || '—') + ' '), el('span', 'muted small', fmtD(o.date) + (list.length > 1 ? ' · ' + list.length + ' pupils' : '')));
       if (o.q) d.append(el('div', 'small', o.q));
-      const who = el('div', 'small'); who.style.marginTop = '2px';
+      const who = el('div', 'small'); who.style.cssText = 'margin-top:2px;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center';   // many pupils: wrap onto more lines (2 Dec 2026)
       list.forEach(x => { const e = el('button', 'btn sm', 'Edit'); e.onclick = () => { oralPick = x.k; oralEdit = x; drawOral(); };
-        const sp = el('span'); sp.style.marginRight = '12px'; sp.style.whiteSpace = 'nowrap'; sp.append(document.createTextNode(x.n + ' '), gchip(x.grade, '', x.ea), document.createTextNode(x.note ? ' 📝 ' : ' '), e, document.createTextNode(' '), eaBox({ t: 'o', id: x.id }, x.ea, () => drawOral())); who.append(sp); });
+        const sp = el('span'); sp.style.whiteSpace = 'nowrap'; sp.append(document.createTextNode(x.n + ' '), gchip(x.grade, '', x.ea), document.createTextNode(x.note ? ' 📝 ' : ' '), e, document.createTextNode(' '), eaBox({ t: 'o', id: x.id }, x.ea, () => drawOral())); who.append(sp); });
       d.append(who); qb.append(d);
     });
     box.append(qb);
