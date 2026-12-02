@@ -218,7 +218,7 @@ label.chip input { margin: 0; vertical-align: -1px; }
         const g = x.rows.filter(r => r.grade != null), tr = el('tr');
         const first = {}; x.rows.forEach(r => { if (r.att === 1) first[r.k] = r; });
         tr.append(el('td', '', fmtD(x.date)), el('td', '', x.title), el('td', 'num', x.period ? x.period + '.' : '—'), el('td', 'num', String(x.max)),
-          el('td', 'num', Object.values(first).filter(r => r.grade != null).length + ' / ' + assigned(x).length + (assigned(x).length < pupils().length ? ' *' : '')), el('td', 'num', f2(avg(g.filter(r => r.att === 1).map(r => r.grade)))));
+          el('td', 'num', Object.values(first).filter(r => r.grade != null).length + ' / ' + assigned(x).length + (assigned(x).length < pupils().length ? ' *' : '')), el('td', 'num', f2(avg(g.filter(r => r.att === 1 && r.status !== 'popravljal').map(r => r.grade)))));
         const td = el('td'), o = el('button', 'btn sm primary', 'Points'), e = el('button', 'btn sm', 'Edit');
         o.onclick = () => { openTest = x.id; draw(); }; e.onclick = () => testForm(x); td.append(o, document.createTextNode(' '), e); tr.append(td); t.append(tr);
       });
@@ -307,12 +307,12 @@ label.chip input { margin: 0; vertical-align: -1px; }
       });
     };
     render(); tw.append(tbl); b.append(tw);
-    b.append(el('p', 'note', 'Points are checked against the maximum of each part. Grades follow the limits of this test, like the grade table on the sheet. Save with the button at the bottom. “in eA” = already entered in eAsistent (saved at once; cleared by itself when the grade changes). Status “retook” = failed and retook it (orally or with “+ retake”): the grade stays crossed out and counts nowhere.'));
+    b.append(el('p', 'note', 'Points are checked against the maximum of each part. Grades follow the limits of this test, like the grade table on the sheet. Save with the button at the bottom. “in eA” = already entered in eAsistent (saved at once; cleared by itself when the grade changes). Status “retook” = failed and retook it (orally or with “+ retake”): the grade stays crossed out and counts nowhere, also not in the test average and the test analysis.'));
     box.append(b);
-    // analysis: share of points per part (all, and A/B), grade distribution – first attempts only
-    const A = t.rows.filter(r => r.att === 1 && r.grade != null);
+    // analysis: share of points per part (all, and A/B), grade distribution – first attempts only; a retook attempt counts nowhere (2 Dec 2026)
+    const A = t.rows.filter(r => r.att === 1 && r.grade != null && r.status !== 'popravljal'), nRetook = t.rows.filter(r => r.status === 'popravljal').length;
     if (A.length) {
-      const an = el('div', 'box'); an.append(el('h3', '', 'Test analysis'), el('p', 'note', 'Saved first attempts (n = ' + A.length + '). The part with the shortest bar was the hardest.'));
+      const an = el('div', 'box'); an.append(el('h3', '', 'Test analysis'), el('p', 'note', 'Saved first attempts (n = ' + A.length + ')' + (nRetook ? ', without ' + nRetook + ' retook' : '') + '. The part with the shortest bar was the hardest.'));
       t.parts.forEach((p, j) => {
         const sh = L => L.length ? avg(L.map(r => (Number(r.pts[j]) || 0) / p.m)) : null;
         const line = (lab, v, cl) => { if (v == null) return; const r = el('div', 'anbar'), tr = el('div', 'tr'), i = el('i', cl || ''); i.style.width = v * 100 + '%'; tr.append(i); r.append(el('div', '', lab), tr, el('div', 'num', Math.round(v * 100) + ' %')); an.append(r); };
