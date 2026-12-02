@@ -116,10 +116,10 @@
       box.append(t);
     };
     tile('📘', 'Učne strategije v razredu', 'Priročnik: štirje koraki uvajanja, strategije po triadah in sklopih, pasti, spremljanje.', 'strategije/');
-    tile('🎯', 'Izbira strategije in priprava ure', 'Razred, predmet in vrsta snovi: do tri predlogi strategij in priprava na eno stran A4.', 'izbira/');
-    if (team) tile('🔍', 'Pregled Izbire', 'Za razvojno skupino: ali so vrste snovi, sklopi in stavki v Izbiri prav? »V redu« ali predlog spremembe.', 'izbira/pregled/', 'do 9. 11. 2026');
-    tile('📝', 'Opazovalni list', 'Po uri v eni minuti zabeležite, katero strategijo ste uvajali in kako je delovala.', 'opazovanje/');
-    if (seesResults) tile('📊', 'Rezultati vprašalnika', team ? 'Kazalniki, trditve, strategije, razredi in napredek posameznega učenca iz pravih odgovorov.' : 'Pogled za vašo vlogo.', 'rezultati/?v=3', team ? 'začetno merjenje · zbiranje do 21. 11. 2026' : 'začetno merjenje');
+    tile('🎯', 'Izbira strategije in priprava ure', 'Razred, predmet in vrsta snovi: do tri predlogi strategij in priprava na eno stran A4, ki jo lahko shranite.', 'izbira/');
+    if (team) tile('🔍', 'Pregled Izbire', 'Za razvojno skupino: ali so vrste snovi, sklopi in stavki v Izbiri prav? »V redu« ali predlog spremembe.', 'izbira/pregled/');
+    tile('📝', 'Opazovalni list', 'Po uri v eni minuti zabeležite, katero strategijo ste uvajali in kako je delovala. Priprave in opazovanja so skupaj v »Moje ure«.', 'opazovanje/');
+    if (seesResults) tile('📊', 'Rezultati vprašalnika', team ? 'Kazalniki, trditve, strategije, razredi in napredek posameznega učenca iz pravih odgovorov.' : 'Pogled za vašo vlogo.', 'rezultati/?v=3', 'začetno merjenje');
     if (team) tile('🔗', 'Analiza', 'Opazovanja in vprašalnik: kaj smo uvajali in kako so se spremenili odgovori.', null, 'kmalu');
     if (team) tile('🎤', 'Predstavitev za zbor', 'Izhodiščni rezultati za učiteljski zbor kot prosojnice: samo skupne številke, sproti iz odgovorov.', 'zbor/', 'celoten zaslon · tisk v PDF');
     if (has('szs')) tile('🗓️', 'Sestanki SZS', 'Skupina za samoevalvacijo: datum, tema, prisotni in trajanje sestankov; pregled vseh sestankov s skupnim časom in tisk.', 'sestanki/');
