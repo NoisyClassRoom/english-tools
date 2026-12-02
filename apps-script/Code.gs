@@ -85,7 +85,7 @@ var UNITS = {
 
 // Change this text whenever the code of doPost changes: the health check compares it with what the published web app answers,
 // so it can tell you that the saved code has not been deployed as a new version yet.
-var CODE_VERSION = '2026-12-02.1';
+var CODE_VERSION = '2026-12-02.2';
 
 // ---------------------------------------------------------------- saving results
 
@@ -3371,10 +3371,15 @@ function gbClassReply_(d, allClasses) {
   if (!gbTeacher_(d)) return out_({ ok: false, error: 'token' });
   var ss = gbBook_(false), y = String(d.year || ''), c = String(d.cls || '');
   if (!ss) return out_({ ok: true, tests: [], oral: [] });
-  var tests = gbRows_(ss, 'Testi', GB_TESTS.length).filter(function (r) { return r[1] === y && (allClasses || r[2] === c); }).map(gbTestObj_);
+  // a group (9.BC) also gets what was entered under its classes (9.B, 9.C), and a class also gets its groups' work, so nothing is
+  // entered twice (2 Dec 2026); the page edits such an item only where it was entered
+  var G = groupsOf_(y, false), rel = [c];
+  if (G[c]) rel = rel.concat(G[c]); else Object.keys(G).forEach(function (g) { if (G[g].indexOf(c.toUpperCase()) >= 0) rel.push(g); });
+  var mine = function (cl) { return allClasses || rel.indexOf(cl) >= 0; };
+  var tests = gbRows_(ss, 'Testi', GB_TESTS.length).filter(function (r) { return r[1] === y && mine(r[2]); }).map(gbTestObj_);
   var ids = {}; tests.forEach(function (t) { ids[t.id] = t; t.rows = []; });
   gbRows_(ss, 'Tockovanje', GB_POINTS.length).forEach(function (r) { if (ids[r[0]]) ids[r[0]].rows.push(gbPointObj_(r)); });
-  var oral = gbRows_(ss, 'Ustno', GB_ORAL.length).filter(function (r) { return r[1] === y && (allClasses || r[2] === c); }).map(gbOralObj_);
+  var oral = gbRows_(ss, 'Ustno', GB_ORAL.length).filter(function (r) { return r[1] === y && mine(r[2]); }).map(gbOralObj_);
   return out_({ ok: true, tests: tests, oral: oral });
 }
 function gbTestObj_(r) {
