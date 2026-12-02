@@ -148,7 +148,7 @@ window.CLASS_SETS = [
       { q: "___ are my friends. (near, plural)", options: ["These", "This", "Those"], answer: "These" },
       { q: "Look at ___ birds over there!", options: ["those", "these", "this"], answer: "those" },
       { q: "This is Ana. ___ mum is nice.", options: ["Her", "His", "She"], answer: "Her" },
-      { q: "Tom has a sister. ___ name is Eva.", options: ["His", "Her", "He's"], answer: "His" },
+      { q: "Tom has a sister. ___ name is Eva.", options: ["His", "Her", "He's"], answer: "Her" },
       { q: "It's my dad's car. It's ___ car.", options: ["my dad's", "my dads", "my dads'"], answer: "my dad's" },
       { q: "One woman, two ___.", options: ["women", "womans", "womens"], answer: "women" },
       { q: "One bus, two ___.", options: ["buses", "buss", "bus"], answer: "buses" },
