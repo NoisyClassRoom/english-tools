@@ -85,7 +85,7 @@ var UNITS = {
 
 // Change this text whenever the code of doPost changes: the health check compares it with what the published web app answers,
 // so it can tell you that the saved code has not been deployed as a new version yet.
-var CODE_VERSION = '2026-11-30.1';
+var CODE_VERSION = '2026-12-02.1';
 
 // ---------------------------------------------------------------- saving results
 
@@ -3415,7 +3415,7 @@ function gbRegrade_(ss, id, parts, max, th) {
   rows.forEach(function (r, i) {
     if (r[0] !== id) return;
     var o = gbPointObj_(r), sum = o.pts.slice(0, parts.length).reduce(function (s, x) { return s + (Number(x) || 0); }, 0), has = o.pts.some(function (x) { return x !== '' && x != null; });
-    var out = has && !o.status ? [String(sum), String(Math.round(sum / max * 1000) / 10), String(gbGrade_(sum, max, th))] : ['', '', ''];
+    var out = has && (!o.status || o.status === 'popravljal') ? [String(sum), String(Math.round(sum / max * 1000) / 10), String(gbGrade_(sum, max, th))] : ['', '', ''];
     sh.getRange(i + 2, 11, 1, 3).setValues([out]);
     if (o.ea && out[2] !== r[12]) sh.getRange(i + 2, 15).setValue('');
   });
@@ -3439,7 +3439,9 @@ function gbDeleteWhere_(sh, width, test) {
   if (keep.length) sh.getRange(2, 1, keep.length, width).setValues(keep);
   return n;
 }
-// points of one test: {id, rows: [{k, n, att, date, status ('' | 'manjkal' | 'opravičen'), grp, pts: [..]}]}; replaces every row of the test
+// points of one test: {id, rows: [{k, n, att, date, status ('' | 'manjkal' | 'opravičen' | 'popravljal'), grp, pts: [..]}]}; replaces every row of the test
+// 'popravljal' (2 Dec 2026, wish of the teacher) = the pupil failed and retook it (orally or in writing): points and grade are kept for the
+// record, but the page counts that grade nowhere (not in averages, not in "not in eAsistent", not copied) – only the retake counts
 function gbPointsSaveReply_(d) {
   if (!gbTeacher_(d)) return out_({ ok: false, error: 'token' });
   var ss = gbBook_(false); if (!ss) return out_({ ok: false, error: 'notfound' });
@@ -3450,8 +3452,9 @@ function gbPointsSaveReply_(d) {
   var keepEa = function (x, grade) { var o = old[gbText_(x.k, 120) + '|' + Math.max(1, Math.min(5, Number(x.att) || 1))]; return x.ea && grade !== '' && (o === undefined || o === grade) ? 'da' : ''; };
   var out = (d.rows || []).slice(0, 400).map(function (x) {
     var pts = t.parts.map(function (p, i) { var v = x.pts && x.pts[i]; if (v === '' || v == null || isNaN(Number(v))) return ''; return Math.max(0, Math.min(p.m, Number(v))); });
-    var status = ['manjkal', 'opravičen'].indexOf(x.status) >= 0 ? x.status : '', has = pts.some(function (v) { return v !== ''; });
-    var sum = pts.reduce(function (s, v) { return s + (Number(v) || 0); }, 0), graded = has && !status;
+    var status = ['manjkal', 'opravičen', 'popravljal'].indexOf(x.status) >= 0 ? x.status : '', has = pts.some(function (v) { return v !== ''; });
+    if (t.kind && status === 'popravljal') status = '';            // only written tests have "retook"
+    var sum = pts.reduce(function (s, v) { return s + (Number(v) || 0); }, 0), graded = has && (!status || status === 'popravljal');
     if (t.kind) {                                                    // other grade: the grade itself, no points
       var g = Number(x.grade), ok = g >= 1 && g <= 5 && !status;
       return [t.id, t.year, t.cls, gbText_(x.k, 120), gbText_(x.n, 120), String(Math.max(1, Math.min(5, Number(x.att) || 1))), gbDate_(x.date || t.date), status, '', '[]', '', '', ok ? String(g) : '', now, keepEa(x, ok ? String(g) : '')];

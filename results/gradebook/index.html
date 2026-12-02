@@ -53,6 +53,8 @@ body:not(.light) .g { color: #fff; }
 .g.ea { box-shadow: inset 0 0 0 2px #0b7a3b; }
 .g.ea::after { content: '✓'; font-size: .75em; margin-left: 2px; }
 .g.click { cursor: pointer; }
+/* a failed grade that was retook (2 Dec 2026): shown crossed out, counted nowhere */
+.g.old { text-decoration: line-through; opacity: .55; }
 label.ea { white-space: nowrap; font-size: .85rem; color: var(--muted); cursor: pointer; }
 label.ea input { vertical-align: middle; }
 .parts { display: grid; gap: 6px; }
@@ -287,11 +289,13 @@ label.chip input { margin: 0; vertical-align: -1px; }
         if (t.groups) { const td = el('td', 'num'), s = el('select'); ['', 'A', 'B'].forEach(x => { const o = el('option', '', x || '–'); o.value = x; o.selected = r.grp === x; s.append(o); }); s.onchange = () => { r.grp = s.value; mark(); }; td.append(s); tr.append(td); }
         const tot = el('td', 'num'), pc = el('td', 'num'), gr = el('td', 'num');
         const upd = () => { const has = r.pts.some(v => v !== '' && v != null); const sum = r.pts.reduce((s, v) => s + (Number(v) || 0), 0);
-          tot.textContent = has ? String(sum) : ''; pc.textContent = has && !r.status ? Math.round(sum / t.max * 100) + ' %' : ''; gr.innerHTML = ''; if (has && !r.status) gr.append(gchip(gradeOf(sum, t.max, t.th))); };
+          const counted = has && (!r.status || r.status === 'popravljal');
+          tot.textContent = has ? String(sum) : ''; pc.textContent = counted ? Math.round(sum / t.max * 100) + ' %' : ''; gr.innerHTML = '';
+          if (counted) { const ch = gchip(gradeOf(sum, t.max, t.th), r.status === 'popravljal' ? 'retook – this grade does not count' : ''); if (r.status === 'popravljal') ch.classList.add('old'); gr.append(ch); } };
         t.parts.forEach((p, j) => { const td = el('td', 'num'), inp = el('input', 'pt'); inp.type = 'number'; inp.inputMode = 'decimal'; inp.min = 0; inp.max = p.m; inp.step = '0.5'; inp.value = r.pts[j] == null ? '' : r.pts[j];
           inp.oninput = () => { const v = inp.value === '' ? '' : Math.max(0, Math.min(p.m, Number(inp.value))); r.pts[j] = v; inp.classList.toggle('bad', inp.value !== '' && Number(inp.value) > p.m); upd(); mark(); };
           td.append(inp); tr.append(td); });
-        const st = el('td'), ss = el('select'); [['', '—'], ['manjkal', 'absent'], ['opravičen', 'excused']].forEach(([v, l]) => { const o = el('option', '', l); o.value = v; o.selected = r.status === v; ss.append(o); });
+        const st = el('td'), ss = el('select'); [['', '—'], ['manjkal', 'absent'], ['opravičen', 'excused'], ['popravljal', 'retook']].forEach(([v, l]) => { const o = el('option', '', l); o.value = v; o.selected = r.status === v; ss.append(o); });
         ss.onchange = () => { r.status = ss.value; upd(); mark(); }; st.append(ss);
         const eat = el('td'), saved = t.rows.find(x => x.k === r.k && x.att === r.att);
         if (saved && saved.grade != null && !saved.status) eat.append(eaBox({ t: 'p', id: t.id, k: r.k, att: r.att }, saved.ea, on => { r.ea = on; }));
@@ -303,7 +307,7 @@ label.chip input { margin: 0; vertical-align: -1px; }
       });
     };
     render(); tw.append(tbl); b.append(tw);
-    b.append(el('p', 'note', 'Points are checked against the maximum of each part. Grades follow the limits of this test, like the grade table on the sheet. Save with the button at the bottom. “in eA” = already entered in eAsistent (saved at once; cleared by itself when the grade changes).'));
+    b.append(el('p', 'note', 'Points are checked against the maximum of each part. Grades follow the limits of this test, like the grade table on the sheet. Save with the button at the bottom. “in eA” = already entered in eAsistent (saved at once; cleared by itself when the grade changes). Status “retook” = failed and retook it (orally or with “+ retake”): the grade stays crossed out and counts nowhere.'));
     box.append(b);
     // analysis: share of points per part (all, and A/B), grade distribution – first attempts only
     const A = t.rows.filter(r => r.att === 1 && r.grade != null);
@@ -569,6 +573,7 @@ label.chip input { margin: 0; vertical-align: -1px; }
         const E = entriesOf(c, p).filter(e => !ov.onlyNew || (e.grade != null && !e.status && !eaOf(e))), row = el('tr'), gs = []; if (multi) row.append(el('td', '', c)); row.append(el('td', '', p.n));
         cols.forEach(([k]) => { const td = el('td'); E.filter(e => e.kind === k).forEach(e => {
           if (e.miss) td.append(el('span', 'chip', e.title.slice(0, 14) + ': —'));
+          else if (e.status === 'popravljal') { const ch = gchip(e.grade, e.title + ' · ' + fmtD(e.date) + ' · retook – not counted'); ch.classList.add('old'); td.append(ch); }
           else if (e.status) td.append(el('span', 'chip', e.status === 'manjkal' ? 'absent' : 'excused'));
           else if (e.grade != null) {
             const ea = eaOf(e), ch = gchip(e.grade, (k === 'x' ? kindName(e.t.kind) + ': ' : '') + e.title + ' · ' + fmtD(e.date) + (e.att > 1 ? ' · retake' : '') + (k === 'w' && e.r ? ' · ' + e.r.total + '/' + e.t.max : ''), ea);
@@ -587,7 +592,7 @@ label.chip input { margin: 0; vertical-align: -1px; }
         bar.append(mk); }
       cp.onclick = async () => { try { await navigator.clipboard.writeText(lines.join('\n')); cp.textContent = '✓ Copied'; setTimeout(() => { cp.textContent = '📋 Copy for eAsistent'; }, 1500); } catch (e) { alert(lines.join('\n')); } };
       b.append(el('h3', '', ov.q.trim() ? 'Pupils found: ' + list.length : 'Pupils · ' + chosen[0]), tw, bar,
-        el('p', 'note', 'Hover (or tap) a grade for the test and date. “—” = written test not written and no status set. Retakes count as grades. A grade with a green frame and ✓ is already in eAsistent – click a grade to change that. With “only grades not yet in eAsistent”, Copy takes only those; then mark them as entered.'));
+        el('p', 'note', 'Hover (or tap) a grade for the test and date. “—” = written test not written and no status set. Retakes count as grades; a crossed-out grade was retook (status “retook”) and counts nowhere. A grade with a green frame and ✓ is already in eAsistent – click a grade to change that. With “only grades not yet in eAsistent”, Copy takes only those; then mark them as entered.'));
       box.append(b);
     } else box.append(el('p', 'note noprint', 'Choose one class, or search for a pupil, to see the pupils with their grades.'));
   };
@@ -603,10 +608,10 @@ label.chip input { margin: 0; vertical-align: -1px; }
         dlg.append(el('h3', '', y.replace('-', '/') + ' · ' + c));
         const t = el('table'); t.innerHTML = '<tr><th>Date</th><th>What</th><th class="num">Grade</th></tr>';
         W.concat(O.map(o => ({ date: o.date, title: 'Oral: ' + (o.topic || '—') + (o.q ? ' – ' + o.q : ''), grade: o.grade }))).sort((a, b) => a.date.localeCompare(b.date)).forEach(x => {
-          const tr = el('tr'), g = el('td', 'num'); if (x.grade != null) g.append(gchip(x.grade)); else g.textContent = x.status ? (x.status === 'manjkal' ? 'absent' : 'excused') : '—';
+          const tr = el('tr'), g = el('td', 'num'); if (x.grade != null) { const ch = gchip(x.grade, x.status === 'popravljal' ? 'retook – not counted' : ''); if (x.status === 'popravljal') ch.classList.add('old'); g.append(ch); } else g.textContent = x.status ? (x.status === 'manjkal' ? 'absent' : 'excused') : '—';
           tr.append(el('td', '', fmtD(x.date)), el('td', '', (x.kind ? kindName(x.kind) + ': ' : '') + x.title + (x.att > 1 ? ' (retake)' : '') + (x.pct != null ? ' · ' + Math.round(x.pct) + ' %' : '')), g); t.append(tr); });
         dlg.append(t);
-        const gs = W.filter(x => x.grade != null).map(x => x.grade).concat(O.map(x => x.grade)); dlg.append(el('p', 'note', 'Average ' + f2(avg(gs)) + ' (' + gs.length + (gs.length === 1 ? ' grade)' : ' grades)')));
+        const gs = W.filter(x => x.grade != null && x.status !== 'popravljal').map(x => x.grade).concat(O.map(x => x.grade)); dlg.append(el('p', 'note', 'Average ' + f2(avg(gs)) + ' (' + gs.length + (gs.length === 1 ? ' grade)' : ' grades)')));
       });
     } catch (e) { dlg.append(el('p', 'muted', 'Could not load: ' + e.message)); }
     const c = el('button', 'btn', 'Close'); c.onclick = () => dlg.close(); dlg.append(c);
