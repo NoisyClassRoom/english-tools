@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Duels and league</title>
+<!-- Duels and league (docs/COMPETITION-PLAN.md, 9 Dec 2026). Voluntary: only pupils who join take part, others see only their nickname
+     and grade. The questions come from the exercise files; the server stores them with the duel and grades the answers. -->
+<style>
+  :root { --bg: #f6f4ef; --card: #fff; --ink: #1f2a37; --muted: #6b7280; --line: #e5e1d8; --accent: #2f6fdb; --accent-soft: #e6eefc;
+    --good: #1f9d55; --good-soft: #dcf5e6; --bad: #d64545; --bad-soft: #fde4e4; --warn-soft: #fff4d6; --radius: 14px; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 18px; }
+  main { max-width: 900px; margin: 0 auto; padding: 20px 16px 60px; }
+  h1 { font-size: 26px; margin: 0 0 6px; } h2 { font-size: 20px; margin: 22px 0 10px; }
+  a { color: var(--accent); }
+  .hint { color: var(--muted); font-size: 16px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; margin-top: 14px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .spacer { flex: 1; }
+  .hidden { display: none !important; }
+  button.btn { border: 1px solid var(--line); background: var(--card); color: var(--ink); padding: 10px 18px; border-radius: 10px; font: inherit; cursor: pointer; }
+  button.btn:hover:not(:disabled) { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.small { padding: 5px 10px; font-size: 15px; }
+  button:disabled { opacity: .5; cursor: default; }
+  input, select { font: inherit; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; max-width: 100%; }
+  label { display: block; margin: 12px 0 4px; font-weight: 600; }
+  .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
+  .tabs button { border: 1px solid var(--line); background: var(--card); padding: 8px 14px; border-radius: 999px; font: inherit; cursor: pointer; }
+  .tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .badge { background: var(--bad); color: #fff; border-radius: 999px; padding: 0 7px; font-size: 14px; margin-left: 4px; }
+  .who { margin-top: 10px; font-size: 15px; color: var(--muted); }
+  .duel { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 10px; background: #fff; }
+  .duel.me { border-color: var(--accent); background: var(--accent-soft); }
+  .duel .t { font-weight: 600; }
+  .won { color: var(--good); font-weight: 700; } .lost { color: var(--bad); font-weight: 700; }
+  table { border-collapse: collapse; width: 100%; font-size: 16px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+  tr.mine td { background: var(--accent-soft); font-weight: 600; }
+  .q { text-align: center; font-size: 24px; font-weight: 600; margin: 18px 0; }
+  .opts { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  @media (max-width: 600px) { .opts { grid-template-columns: 1fr; } }
+  .opt { border: 2px solid var(--line); background: #fff; border-radius: 12px; padding: 14px; font: inherit; font-size: 20px; cursor: pointer; color: var(--ink); }
+  .opt:hover:not(:disabled) { border-color: var(--accent); }
+  .timer { height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; }
+  .timer > div { height: 100%; background: var(--accent); width: 100%; }
+  .timer.low > div { background: var(--bad); }
+  .rev { border-bottom: 1px solid var(--line); padding: 8px 0; }
+  .rev .ok { color: var(--good); } .rev .no { color: var(--bad); }
+  .expl { background: var(--warn-soft); border-radius: 8px; padding: 6px 10px; margin-top: 4px; font-size: 16px; }
+  .msg { padding: 10px 14px; border-radius: 10px; margin-top: 10px; }
+  .msg.err { background: var(--bad-soft); } .msg.ok { background: var(--good-soft); }
+  .new { background: var(--warn-soft); }
+  .big { font-size: 34px; font-weight: 700; text-align: center; margin: 10px 0; }
+</style>
+</head>
+<body>
+<main>
+  <div class="row"><h1>⚔️ Duels and league</h1><span class="spacer"></span><a href="../exercises/">← English exercises</a></div>
+  <div class="hint">Dvoboji in liga · prostovoljno</div>
+  <div id="who" class="who"></div>
+  <div id="main"></div>
+</main>
+<script src="../exercises/classes.js"></script>
+<script src="../exercises/sets.js"></script>
+<script src="../exercises/levels-1.js"></script>
+<script src="../exercises/levels-2.js"></script>
+<script src="../exercises/levels-3.js"></script>
+<script src="../exercises/levels-4.js"></script>
+<script src="../exercises/levels-5.js"></script>
+<script src="../exercises/levels-6.js"></script>
+<script src="../exercises/explain.js"></script>
+<script src="../exercises/tracking.js"></script>
+<script>
+(() => {
+  const $ = s => document.querySelector(s);
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+  const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const uniq = a => [...new Set(a.map(x => String(x).trim()).filter(Boolean))];
+  const main = $('#main');
+  const ERR = { paused: 'Duels and league are not open yet. / Dvoboji še niso odprti.', nick: 'Choose a nickname of 3–16 letters or digits (no rude words). / Vzdevek: 3–16 črk ali številk.',
+    taken: 'This nickname is taken. Choose another one. / Ta vzdevek je že zaseden.', nopupil: 'Only pupils can take part. / Sodelujejo lahko samo učenci.',
+    opp: 'This player is not in the game any more. / Tega igralca ni več.', limit_open: 'You already have 3 open challenges. Wait until they are played. / Imaš že 3 odprte izzive.',
+    limit_day: 'That is 5 duels today. Come back tomorrow! / Danes si odigral(a) že 5 dvobojev.', limit_pair: 'You two have played twice today already. / Danes sta že dvakrat igrala.',
+    closed: 'This duel is closed. / Ta dvoboj je zaključen.', notyet: 'The challenger has not finished yet. / Izzivalec še ni končal.', notfound: 'Duel not found.',
+    token: 'Your sign-in ran out. Sign in again. / Prijava je potekla.', data: 'Something went wrong with the questions. Try another unit.', net: 'No connection. Try again. / Ni povezave.' };
+  const errText = e => ERR[e] || ('Error: ' + e);
+  const api = async (action, extra) => {
+    try {
+      const r = await fetch(Track.config.endpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, token: Track.token() }, extra || {})) });
+      return await r.json();
+    } catch (e) { return { ok: false, error: 'net' }; }
+  };
+  const msg = (text, kind) => el('div', 'msg ' + (kind || 'err'), text);
+  const gradeTxt = g => g ? g + '. razred' : '';
+  const when = ms => { const d = new Date(Number(ms)); return isNaN(d) ? '' : d.toLocaleDateString('sl-SI', { weekday: 'short', day: 'numeric', month: 'numeric' }) + ' ' + d.toLocaleTimeString('sl-SI', { hour: '2-digit', minute: '2-digit' }); };
+  const secs = ms => (Math.round(ms / 100) / 10).toFixed(1) + ' s';
+
+  // ---------------------------------------------------------------- question sources (the same files as the exercise page)
+  const EXTRA = (() => {                                     // Extra practice topics with their levels (as on the exercise page)
+    const list = (window.SETS || []).map(s => ({ id: s.id, title: s.title, icon: s.icon, words: s.words || [], sentences: s.sentences || [], levels: null }));
+    (window.EXTRA_LEVELS || []).forEach(x => {
+      let base = list.find(s => s.id === x.id);
+      if (!base) { base = { id: x.id, title: x.title, icon: x.icon, words: [], sentences: [] }; list.push(base); }
+      base.levels = {};
+      ['easy', 'medium', 'hard'].forEach(k => {
+        const l = x[k]; if (!l) return;
+        base.levels[k] = { words: (k === 'easy' ? base.words : []).concat(l.w.map(a => ({ en: a[0], sl: a[1] }))),
+          sentences: (k === 'easy' ? base.sentences : []).concat((l.s || []).map(a => ({ text: a[0], answer: a[1] }))) };
+      });
+    });
+    return list.filter(s => s.title).sort((a, b) => a.title.localeCompare(b.title));
+  })();
+  const loaded = {};                                          // book id -> its units, with all test questions
+  const loadScript = src => new Promise(res => { const x = document.createElement('script'); x.src = src; x.onload = x.onerror = res; document.head.append(x); });
+  const loadBook = async id => {
+    if (loaded[id]) return loaded[id];
+    window.CLASS_SETS = null;
+    await loadScript('../exercises/class-' + id + '.js');
+    const units = window.CLASS_SETS || [];
+    for (const f of ['hard-', 'more-', 'more2-']) await loadScript('../exercises/' + f + id + '.js');
+    const toTest = ([q, a, ...w]) => ({ q, options: [a, ...w], answer: a });
+    units.forEach(u => {
+      u.tests = (u.tests || []).slice();
+      (((window.HARD_TESTS || {})[u.id]) || []).forEach(x => u.tests.push(toTest(x)));
+      [(window.MORE_SETS || {})[u.id], (window.MORE2_SETS || {})[u.id]].forEach(m => {
+        if (!m) return;
+        (m.gap || []).forEach(([text, answer]) => (u.sentences = u.sentences || []).push({ text, answer }));
+        (m.easy || []).concat(m.hard || []).forEach(x => u.tests.push(toTest(x)));
+      });
+    });
+    return (loaded[id] = units);
+  };
+  // 10 questions {q, o: [options], a: index of the right one}
+  const mc = (q, right, wrong) => {
+    const o = shuffle([right].concat(shuffle(uniq(wrong).filter(w => w.toLowerCase() !== String(right).toLowerCase())).slice(0, 3)));
+    return o.length >= 2 ? { q, o, a: o.indexOf(right) } : null;
+  };
+  const vocabQs = (words, n) => {
+    const W = words.filter(w => w.en && w.sl); if (uniq(W.map(w => w.en)).length < 4) return [];
+    const out = [], order = shuffle(W);
+    for (let i = 0; out.length < n && i < order.length * 2; i++) {
+      const w = order[i % order.length], toEn = (i + out.length) % 2 === 0;
+      const q = toEn ? mc('"' + w.sl + '" in English?', w.en, W.map(x => x.en)) : mc('What does "' + w.en + '" mean?', w.sl, W.map(x => x.sl));
+      if (q && !out.some(x => x.q === q.q)) out.push(q);
+    }
+    return out;
+  };
+  const gapQs = (sentences, words, n) => {
+    const S = (sentences || []).filter(s => s.text && s.answer), pool = uniq(S.map(s => s.answer).concat((words || []).map(w => w.en)));
+    return shuffle(S).slice(0, n).map(s => mc(s.text, s.answer, pool)).filter(Boolean);
+  };
+  const testQs = (tests, n) => shuffle(tests || []).slice(0, n).map(t => mc(t.q, t.answer, t.options)).filter(Boolean);
+  const buildQs = (src, kind) => {
+    let qs;
+    if (kind === 'vocab') qs = vocabQs(src.words, 10);
+    else {
+      qs = testQs(src.tests, 4).concat(gapQs(src.sentences, src.words, 3));
+      qs = qs.concat(vocabQs(src.words, 10 - qs.length));
+      if (qs.length < 10) qs = qs.concat(gapQs(src.sentences, src.words, 10).filter(x => !qs.some(y => y.q === x.q))).slice(0, 10);
+      qs = shuffle(qs);
+    }
+    return qs.length === 10 ? qs : null;
+  };
+
+  // ---------------------------------------------------------------- state and screens
+  let me = null, tab = 'duels', league = { period: 'week', scope: 'school' };
+  const load = async () => {
+    if (!Track.enabled) { main.replaceChildren(msg('Sign-in is not set up.')); return; }
+    if (!Track.token()) {
+      $('#who').replaceChildren();
+      const box = el('div'); main.replaceChildren(el('div', 'card', ''));
+      main.firstChild.append(el('p', '', 'Sign in with your school account to play. / Prijavi se s šolskim računom.'), box);
+      Track.button(box); return;
+    }
+    $('#who').textContent = '✓ ' + Track.email;
+    main.replaceChildren(el('p', 'hint', 'Loading …'));
+    const j = await api('cmpme');
+    if (!j.ok) { main.replaceChildren(msg(errText(j.error))); return; }
+    me = j;
+    if (j.teacher) return teacherView();
+    if (!j.allowed) { main.replaceChildren(el('div', 'card', '⏸️ ' + ERR.paused)); return; }
+    if (!j.pupil) { main.replaceChildren(msg(ERR.nopupil)); return; }
+    if (!j.joined) return joinView();
+    playerView();
+  };
+
+  const joinView = (changing) => {
+    const c = el('div', 'card');
+    if (!changing) {
+      c.append(el('h2', '', 'Join the duels and the league'),
+        el('p', '', 'Challenge other pupils to a duel of 10 questions, and collect league points with your exercises. Others see only your nickname and your grade – never your name.'),
+        el('p', 'hint', 'Izzovi druge učence na dvoboj z 10 vprašanji in zbiraj točke v ligi. Drugi vidijo samo tvoj vzdevek in razred, nikoli imena. Izstopiš lahko kadar koli. Vzdevek lahko učitelj spremeni ali odstrani.'));
+    }
+    const inp = el('input'); inp.maxLength = 16; inp.placeholder = 'e.g. BlueFox7'; if (changing) inp.value = me.nick;
+    const lab = el('label', '', 'Your nickname / Tvoj vzdevek'); const out = el('div');
+    const b = el('button', 'btn primary', changing ? 'Save' : 'Join'), row = el('div', 'row'); row.append(inp, b);
+    c.append(lab, row, el('div', 'hint', '3–16 letters or digits. Do not use your real name. / Ne uporabi svojega pravega imena.'), out);
+    b.onclick = async () => {
+      b.disabled = true; const j = await api('cmpjoin', { nick: inp.value.trim() }); b.disabled = false;
+      if (!j.ok) { out.replaceChildren(msg(errText(j.error))); return; }
+      load();
+    };
+    if (changing) return c;
+    main.replaceChildren(c);
+  };
+
+  const playerView = () => {
+    const n = (me.duels || []).filter(d => d.needsMe).length;
+    const tabs = el('div', 'tabs'), body = el('div');
+    [['duels', '⚔️ My duels'], ['new', '➕ New duel'], ['league', '🏆 League'], ['me', '👤 ' + me.nick]].forEach(([id, t]) => {
+      const b = el('button', tab === id ? 'on' : '', t); if (id === 'duels' && n) b.append(el('span', 'badge', String(n)));
+      b.onclick = () => { tab = id; playerView(); }; tabs.append(b);
+    });
+    main.replaceChildren(tabs, body);
+    ({ duels: duelsTab, new: newTab, league: leagueTab, me: meTab })[tab](body);
+  };
+
+  const KIND = { vocab: 'vocabulary', mixed: 'mixed' };
+  const duelsTab = body => {
+    const D = me.duels || [];
+    if (!D.length) { body.append(el('div', 'card', 'No duels yet. Start one with ➕ New duel!')); return; }
+    const order = D.slice().sort((a, b) => (b.needsMe ? 1 : 0) - (a.needsMe ? 1 : 0));
+    order.forEach(d => {
+      const box = el('div', 'duel' + (d.needsMe ? ' me' : ''));
+      const head = el('div', 't', (d.mine ? 'You → ' : '') + d.other + (d.otherGrade ? ' (' + gradeTxt(d.otherGrade) + ')' : '') + (d.mine ? '' : ' → you'));
+      box.append(head, el('div', 'hint', d.title + ' · ' + (KIND[d.kind] || d.kind)));
+      const line = el('div', 'row');
+      if (d.status === 'done') {
+        line.append(el('span', d.won ? 'won' : d.draw ? '' : 'lost', d.won ? '🏆 You won' : d.draw ? '🤝 Draw' : 'You lost'),
+          el('span', '', 'You ' + d.myScore + ' : ' + d.otherScore + ' ' + d.other), el('span', 'hint', secs(d.myTime) + ' / ' + secs(d.otherTime)));
+      } else if (d.status === 'declined') line.append(el('span', 'hint', d.mine ? d.other + ' declined.' : 'You declined.'));
+      else if (d.status === 'expired') line.append(el('span', 'hint', '⌛ Time ran out – no winner.'));
+      else if (d.needsMe) {
+        const play = el('button', 'btn primary small', d.mine ? '▶ Finish your turn' : '▶ Accept and play'); play.onclick = () => playDuel(d.id);
+        line.append(play);
+        if (!d.mine) {
+          const no = el('button', 'btn small', 'Decline');
+          no.onclick = async () => { no.disabled = true; const j = await api('cmpdecline', { id: d.id }); if (!j.ok) alert(errText(j.error)); load(); };
+          line.append(no);
+        }
+        line.append(el('span', 'hint', 'until ' + when(d.deadline)));
+      } else line.append(el('span', 'hint', 'You: ' + d.myScore + '/10 · waiting for ' + d.other + ' (until ' + when(d.deadline) + ')'));
+      box.append(line); body.append(box);
+    });
+    const r = el('button', 'btn small', '↻ Refresh'); r.style.marginTop = '12px'; r.onclick = load; body.append(r);
+  };
+
+  const newTab = body => {
+    const c = el('div', 'card'); body.append(c);
+    if (!(me.players || []).length) { c.textContent = 'Nobody else has joined yet. Ask your friends to join!'; return; }
+    const opp = el('select'); me.players.forEach(p => opp.append(new Option(p.nick + (p.grade ? ' · ' + gradeTxt(p.grade) : ''), p.nick)));
+    const src = el('select'); src.append(new Option('Extra practice (all grades)', 'extra'));
+    (window.CLASSES || []).filter(x => x.ready).forEach(x => src.append(new Option(x.book + ' (' + x.title + '. razred)', x.id)));
+    const unit = el('select'), level = el('select');
+    [['easy', '🟢 Easy'], ['medium', '🟡 Medium'], ['hard', '🔴 Hard']].forEach(([v, t]) => level.append(new Option(t, v)));
+    const kind = el('select'); kind.append(new Option('Vocabulary (15 s per question)', 'vocab'), new Option('Mixed: test, gaps, words (20 s per question)', 'mixed'));
+    const out = el('div'), go = el('button', 'btn primary', '⚔️ Challenge and play');
+    const lab = t => el('label', '', t);
+    const levelLab = lab('Level');
+    c.append(lab('Opponent / Nasprotnik'), opp, lab('Book or Extra practice'), src, lab('Unit / topic'), unit, levelLab, level, lab('Questions'), kind,
+      el('p', 'hint', 'You play first: 10 questions, the faster the better. Your opponent then has 2 days to play the same questions.'), go, out);
+    const fill = async () => {
+      unit.replaceChildren(); const isX = src.value === 'extra';
+      levelLab.classList.toggle('hidden', !isX); level.classList.toggle('hidden', !isX);
+      if (isX) EXTRA.forEach(s => unit.append(new Option((s.icon ? s.icon + ' ' : '') + s.title, s.id)));
+      else { unit.append(new Option('Loading …', '')); const U = await loadBook(src.value); unit.replaceChildren(); U.forEach(u => unit.append(new Option(u.unit + ' – ' + u.title, u.id))); }
+    };
+    src.onchange = fill; fill();
+    go.onclick = async () => {
+      out.replaceChildren(); let source, title, book = src.value, set = unit.value;
+      if (book === 'extra') {
+        const s = EXTRA.find(x => x.id === set); if (!s) return; const lv = (s.levels || {})[level.value] || (level.value === 'easy' ? s : null);
+        if (!lv) { out.append(msg('This topic has no such level.')); return; }
+        source = { words: lv.words, sentences: lv.sentences, tests: [] }; title = s.title + ' · ' + level.options[level.selectedIndex].text.replace(/^\S+\s/, ''); set = s.id + '.' + level.value;
+      } else {
+        const u = (loaded[book] || []).find(x => x.id === set); if (!u) return;
+        source = u; title = (window.CLASSES.find(x => x.id === book) || {}).book + ' · ' + u.unit + ' ' + u.title;
+      }
+      const qs = buildQs(source, kind.value);
+      if (!qs) { out.append(msg('Not enough questions here for a duel. Choose another unit or "Mixed".')); return; }
+      go.disabled = true;
+      const j = await api('cmpchallenge', { duel: { opp: opp.value, book, set, title, kind: kind.value, qs } });
+      go.disabled = false;
+      if (!j.ok) { out.append(msg(errText(j.error))); return; }
+      playDuel(j.id);
+    };
+  };
+
+  // ---------------------------------------------------------------- playing
+  const playDuel = async id => {
+    main.replaceChildren(el('p', 'hint', 'Loading the questions …'));
+    const j = await api('cmpstart', { id });
+    if (!j.ok) { main.replaceChildren(msg(errText(j.error))); const b = el('button', 'btn', '← Back'); b.onclick = load; main.append(b); return; }
+    const KEY = 'duel.' + id; let st = { ans: [], times: [] };
+    try { st = JSON.parse(localStorage.getItem(KEY)) || st; } catch (e) {}
+    const LIMIT = j.kind === 'vocab' ? 15000 : 20000, qs = j.qs;
+    const card = el('div', 'card'); main.replaceChildren(card);
+    const next = () => {
+      const k = st.ans.length;
+      if (k >= qs.length) return finish();
+      const t0 = Date.now(), bar = el('div', 'timer'), fill = el('div'); bar.append(fill);
+      const opts = el('div', 'opts'); let done = false, tick;
+      const answer = i => {
+        if (done) return; done = true; clearInterval(tick);
+        st.ans.push(i); st.times.push(Math.min(LIMIT, Date.now() - t0));
+        try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+        setTimeout(next, 150);
+      };
+      qs[k].o.forEach((t, i) => { const b = el('button', 'opt', t); b.onclick = () => answer(i); opts.append(b); });
+      card.replaceChildren(el('div', 'row', ''), bar, el('div', 'q', qs[k].q), opts);
+      card.firstChild.append(el('span', 'hint', j.title), el('span', 'spacer'), el('b', '', (k + 1) + ' / ' + qs.length));
+      tick = setInterval(() => { const left = LIMIT - (Date.now() - t0); fill.style.width = Math.max(0, left / LIMIT * 100) + '%'; bar.classList.toggle('low', left < 5000); if (left <= 0) answer(-1); }, 100);
+    };
+    const finish = async () => {
+      card.replaceChildren(el('p', 'hint', 'Sending your answers …'));
+      const r = await api('cmpanswer', { id, answers: st.ans, times: st.times });
+      if (!r.ok && r.error !== 'closed') { card.replaceChildren(msg(errText(r.error))); const b = el('button', 'btn', 'Try again'); b.onclick = finish; card.append(b); return; }
+      try { localStorage.removeItem(KEY); } catch (e) {}
+      if (!r.ok) { load(); return; }
+      card.replaceChildren(el('div', 'big', r.score + ' / 10'), el('p', '', '⏱️ ' + secs(r.time)));
+      if (r.status === 'done') card.append(el('div', 'big ' + (r.won ? 'won' : r.draw ? '' : 'lost'), (r.won ? '🏆 You won! ' : r.draw ? '🤝 Draw ' : 'You lost ') + r.score + ' : ' + r.otherScore + (r.score === r.otherScore && !r.draw ? ' (' + (r.won ? 'you were faster' : 'your opponent was faster') + ')' : '')));
+      else card.append(el('p', 'hint', 'Now your opponent plays the same questions. You will see the result in My duels.'));
+      card.append(el('h2', '', 'Check your answers / Preveri odgovore'));
+      const X = window.EXPLAIN || {};
+      qs.forEach((q, k) => {
+        const ok = st.ans[k] === r.right[k], d = el('div', 'rev');
+        d.append(el('div', '', (ok ? '✅ ' : '❌ ') + q.q));
+        if (!ok) {
+          d.append(el('div', 'no', 'You: ' + (st.ans[k] >= 0 ? q.o[st.ans[k]] : '(no answer)')), el('div', 'ok', 'Right: ' + q.o[r.right[k]]));
+          const key = q.q.trim().toLowerCase(); let e = X[key + '||' + String(q.o[r.right[k]]).trim().toLowerCase()] || X[key];
+          if (e) { e = Array.isArray(e) ? e : [e]; const b = el('div', 'expl', '💬 ' + e[0]); if (e[1]) b.append(el('div', 'hint', e[1])); d.append(b); }
+        }
+        card.append(d);
+      });
+      const b = el('button', 'btn primary', '← My duels'); b.style.marginTop = '14px'; b.onclick = () => { tab = 'duels'; load(); }; card.append(b);
+    };
+    if (st.ans.length) card.append(el('p', 'hint', 'Continuing your duel (question ' + (st.ans.length + 1) + ').'));
+    const go = el('button', 'btn primary', st.ans.length ? '▶ Continue' : '▶ Start – 10 questions'); go.onclick = next;
+    card.append(el('h2', '', j.title), el('p', '', (j.kind === 'vocab' ? 15 : 20) + ' seconds per question. Right answers count first, then the time.'), go);
+  };
+
+  // ---------------------------------------------------------------- league
+  const leagueTab = async body => {
+    const sw = el('div', 'row'); body.append(sw);
+    const mk = (key, val, t) => { const b = el('button', 'btn small' + (league[key] === val ? ' primary' : ''), t); b.onclick = () => { league[key] = val; playerView(); }; return b; };
+    sw.append(mk('period', 'week', 'This week'), mk('period', 'month', 'This month'), el('span', 'spacer'), mk('scope', 'school', 'Whole school'), mk('scope', 'grade', 'My grade'));
+    const c = el('div', 'card', 'Loading …'); body.append(c);
+    const j = await api('cmpleague', league);
+    if (!j.ok) { c.replaceChildren(msg(errText(j.error))); return; }
+    const t = el('table'); t.append(el('tr', '')); ['#', 'Nickname', 'Grade', 'Points'].forEach(h => t.firstChild.append(el('th', '', h)));
+    j.top.forEach(x => { const tr = el('tr', x.me ? 'mine' : ''); [x.place + '.', x.nick, gradeTxt(x.grade), x.points].forEach(v => tr.append(el('td', '', String(v)))); t.append(tr); });
+    c.replaceChildren(t);
+    if (j.me && !j.top.some(x => x.me)) c.append(el('p', '', 'You: ' + j.me.place + '. of ' + j.me.of + ' · ' + j.me.points + ' points'));
+    c.append(el('p', 'hint', 'Points: 1 for every right answer in the exercises (from the day you joined), +2 for every duel you play, +5 for a win. ' + j.from.split('-').reverse().join('. ') + ' – ' + j.to.split('-').reverse().join('. ')));
+  };
+
+  const meTab = body => {
+    body.append(joinView(true));
+    const c = el('div', 'card'), b = el('button', 'btn', 'Leave the duels and league / Izstopi');
+    c.append(el('p', 'hint', 'If you leave, your nickname disappears from the lists at once. You can join again later.'), b);
+    b.onclick = async () => { if (!confirm('Leave the duels and the league?')) return; await api('cmpleave'); tab = 'duels'; load(); };
+    body.append(c);
+  };
+
+  // ---------------------------------------------------------------- teacher
+  const teacherView = async () => {
+    main.replaceChildren(el('p', 'hint', 'Loading …'));
+    const j = await api('cmpadmin'); if (!j.ok) { main.replaceChildren(msg(errText(j.error))); return; }
+    const top = el('div', 'card'), sw = el('button', 'btn primary', j.on ? '⏸️ Pause the competition' : '▶ Switch the competition on');
+    top.append(el('p', '', j.on ? '🟢 On: every pupil can join and play.' : '⏸️ Paused: only you and test pupils (Roster category "test") can open it. Pupils do not see the card on the exercise page.'), sw);
+    sw.onclick = async () => {
+      if (!j.on && !confirm('Switch the duels and league on for all pupils? (The school should have confirmed the DATA-PROTECTION text.)')) return;
+      sw.disabled = true; await api('cmpadminset', { on: !j.on }); teacherView();
+    };
+    let seen = []; try { seen = JSON.parse(localStorage.getItem('duelAdmin.seen') || '[]'); } catch (e) {}
+    const pc = el('div', 'card'); pc.append(el('h2', '', 'Players (' + j.players.filter(p => !p.left).length + ')'));
+    const t = el('table'), hr = el('tr'); ['Name', 'Class', 'Nickname', 'Joined', 'Duels', 'Week', 'Month', ''].forEach(h => hr.append(el('th', '', h))); t.append(hr);
+    j.players.filter(p => !p.left).forEach(p => {
+      const tr = el('tr', seen.includes(p.row + '|' + p.nick) ? '' : 'new');
+      [p.name, p.cls, p.nick + (p.byTeacher ? ' ✎' : ''), p.joined, p.duels, p.week, p.month].forEach(v => tr.append(el('td', '', String(v))));
+      const td = el('td'), ch = el('button', 'btn small', '✎'), rm = el('button', 'btn small', '✕');
+      ch.title = 'Change the nickname'; rm.title = 'Remove from the game';
+      ch.onclick = async () => { const n = prompt('New nickname for ' + p.name, p.nick); if (!n) return; const r = await api('cmpadminset', { row: p.row, nick: n }); if (!r.ok) alert(errText(r.error)); teacherView(); };
+      rm.onclick = async () => { if (!confirm('Remove ' + p.name + ' (' + p.nick + ') from the duels and league?')) return; await api('cmpadminset', { row: p.row, remove: true }); teacherView(); };
+      td.append(ch, rm); tr.append(td); t.append(tr);
+    });
+    pc.append(j.players.some(p => !p.left) ? t : el('p', 'hint', 'Nobody has joined yet.'), el('p', 'hint', 'Yellow rows: nicknames you have not seen yet.'));
+    try { localStorage.setItem('duelAdmin.seen', JSON.stringify(j.players.map(p => p.row + '|' + p.nick))); } catch (e) {}
+    const dc = el('div', 'card'); dc.append(el('h2', '', 'Duels'));
+    if (!j.duels.length) dc.append(el('p', 'hint', 'No duels yet.'));
+    else {
+      const ST = { wait: 'challenger playing', open: 'waiting for opponent', done: 'done', declined: 'declined', expired: 'expired' };
+      const dt = el('table'), h2 = el('tr'); ['Created', 'Challenger', 'Opponent', 'Questions', 'Result', 'Winner'].forEach(h => h2.append(el('th', '', h))); dt.append(h2);
+      j.duels.forEach(d => { const tr = el('tr'); [d.created, d.a, d.b, d.title + ' · ' + (KIND[d.kind] || d.kind), d.status === 'done' ? d.aScore + ' : ' + d.bScore : ST[d.status] || d.status, d.status === 'done' ? (d.winner || 'draw') : ''].forEach(v => tr.append(el('td', '', String(v)))); dt.append(tr); });
+      dc.append(dt);
+    }
+    main.replaceChildren(el('p', 'hint', 'Teacher view: real names are shown only here.'), top, pc, dc);
+  };
+
+  Track.onChange(load);
+  Track.init(load);
+})();
+</script>
+</body>
+</html>

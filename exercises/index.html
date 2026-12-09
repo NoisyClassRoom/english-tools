@@ -34,6 +34,9 @@
   .spacer { flex: 1; }
   .progress { height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; margin: 0 0 18px; }
   .progress > div { height: 100%; background: var(--accent); width: 0; transition: width .25s; }
+  .cmp { display: block; margin: 10px 0; padding: 12px 16px; border: 2px solid var(--accent); border-radius: var(--radius); background: var(--accent-soft); color: var(--ink); text-decoration: none; }
+  .cmp span { float: right; color: var(--accent); }
+  .cmp.off { display: none; }
   .hidden { display: none !important; }
 
   /* flashcard */
@@ -195,6 +198,7 @@
 <main>
   <div id="who" class="who hidden"></div>
   <div id="hw" class="hw hidden"></div>
+  <a id="cmp" class="cmp hidden" href="../duel/">⚔️ <b>Duels and league</b> – challenge other pupils / izzovi sošolce <span>→</span></a>
   <div id="goal" class="hw goal hidden"></div>
   <div id="prog" class="hw prog hidden"></div>
   <div id="home">
@@ -280,7 +284,7 @@
     else return false;
     into.append(box); return e ? 2 : 1;           // 2 = a written explanation (the pupil presses Next), 1 = only the pointer to the Grammar (moves on by itself)
   };
-  const show = id => { ['home', 'menu', 'play'].forEach(x => $('#' + x).classList.toggle('hidden', x !== id)); $('#hw').classList.toggle('hidden', id === 'play' || !$('#hw').childNodes.length); $('#prog').classList.toggle('hidden', id !== 'home' || !$('#prog').childNodes.length); $('#goal').classList.toggle('hidden', id !== 'home' || !$('#goal').childNodes.length); };
+  const show = id => { ['home', 'menu', 'play'].forEach(x => $('#' + x).classList.toggle('hidden', x !== id)); $('#cmp').classList.toggle('off', id !== 'home'); $('#hw').classList.toggle('hidden', id === 'play' || !$('#hw').childNodes.length); $('#prog').classList.toggle('hidden', id !== 'home' || !$('#prog').childNodes.length); $('#goal').classList.toggle('hidden', id !== 'home' || !$('#goal').childNodes.length); };
   const setBar = f => $('#bar').style.width = Math.round(f * 100) + '%';
 
   let set = null, mode = null;
@@ -308,7 +312,7 @@
     if (homeBusy) return homeBusy;
     homeBusy = fetch(Track.config.endpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pupilhome', token }) })
       .then(r => r.json())
-      .then(j => { if (j && j.ok) { if (j.hw && j.hw.ok) renderHw(j.hw.items || []); if (j.prog && j.prog.ok) renderProgress(j.prog); renderGoal(j.srl); } })
+      .then(j => { if (j && j.ok) { if (j.hw && j.hw.ok) renderHw(j.hw.items || []); if (j.prog && j.prog.ok) renderProgress(j.prog); renderGoal(j.srl); $('#cmp').classList.toggle('hidden', !j.cmp); } })
       .catch(() => { /* homework and progress are optional: stay quiet if they cannot be loaded */ })
       .finally(() => { homeBusy = null; });
     return homeBusy;
