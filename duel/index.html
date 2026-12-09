@@ -29,6 +29,12 @@
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
   .tabs button { border: 1px solid var(--line); background: var(--card); padding: 8px 14px; border-radius: 999px; font: inherit; cursor: pointer; }
   .tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 16px; cursor: pointer; }
+  .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .chip:disabled { opacity: .4; }
+  .rank { width: auto; margin-top: 6px; } .rank td { padding: 3px 10px 3px 0; border: 0; }
+  .rank tr.mine td { background: none; color: var(--accent); }
   .badge { background: var(--bad); color: #fff; border-radius: 999px; padding: 0 7px; font-size: 14px; margin-left: 4px; }
   .who { margin-top: 10px; font-size: 15px; color: var(--muted); }
   .duel { border: 1px solid var(--line); border-radius: 12px; padding: 12px 14px; margin-top: 10px; background: #fff; }
@@ -82,10 +88,10 @@
   const ERR = { paused: 'Duels and league are not open yet. / Dvoboji še niso odprti.', nick: 'Choose a nickname of 3–16 letters or digits (no rude words). / Vzdevek: 3–16 črk ali številk.',
     taken: 'This nickname is taken. Choose another one. / Ta vzdevek je že zaseden.', nopupil: 'Only pupils can take part. / Sodelujejo lahko samo učenci.',
     opp: 'This player is not in the game any more. / Tega igralca ni več.', limit_open: 'You already have 3 open challenges. Wait until they are played. / Imaš že 3 odprte izzive.',
-    limit_day: 'That is 5 duels today. Come back tomorrow! / Danes si odigral(a) že 5 dvobojev.', limit_pair: 'You two have played twice today already. / Danes sta že dvakrat igrala.',
-    closed: 'This duel is closed. / Ta dvoboj je zaključen.', notyet: 'The challenger has not finished yet. / Izzivalec še ni končal.', notfound: 'Duel not found.',
+    limit_day: 'That is 5 duels today. Come back tomorrow! / Danes si odigral(a) že 5 dvobojev.', limit_pair: 'You have already played twice today with: / Danes si že dvakrat igral(a) z: ', toomany: 'At most 4 opponents. / Največ 4 nasprotniki.',
+    closed: 'This match is closed. / Ta tekma je zaključena.', notyet: 'The player who started it has not finished yet. / Izzivalec še ni končal.', notfound: 'Match not found.',
     token: 'Your sign-in ran out. Sign in again. / Prijava je potekla.', data: 'Something went wrong with the questions. Try another unit.', net: 'No connection. Try again. / Ni povezave.' };
-  const errText = e => ERR[e] || ('Error: ' + e);
+  const errText = (e, j) => (ERR[e] || ('Error: ' + e)) + (j && j.who ? j.who.join(', ') : '');
   const api = async (action, extra) => {
     try {
       const r = await fetch(Track.config.endpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, token: Track.token() }, extra || {})) });
@@ -209,7 +215,7 @@
   const playerView = () => {
     const n = (me.duels || []).filter(d => d.needsMe).length;
     const tabs = el('div', 'tabs'), body = el('div');
-    [['duels', '⚔️ My duels'], ['new', '➕ New duel'], ['league', '🏆 League'], ['me', '👤 ' + me.nick]].forEach(([id, t]) => {
+    [['duels', '⚔️ My matches'], ['new', '➕ New duel / competition'], ['league', '🏆 League'], ['me', '👤 ' + me.nick]].forEach(([id, t]) => {
       const b = el('button', tab === id ? 'on' : '', t); if (id === 'duels' && n) b.append(el('span', 'badge', String(n)));
       b.onclick = () => { tab = id; playerView(); }; tabs.append(b);
     });
@@ -218,22 +224,34 @@
   };
 
   const KIND = { vocab: 'vocabulary', mixed: 'mixed' };
+  const MEDAL = ['', '🥇', '🥈', '🥉'];
+  // a small ranking / player list of a match
+  const rankTable = (players, done) => {
+    const t = el('table', 'rank');
+    players.forEach(p => {
+      const tr = el('tr', p.me ? 'mine' : '');
+      const st = done ? (p.place ? (MEDAL[p.place] || p.place + '.') : p.state === 'declined' ? '–' : '⌛') : p.state === 'played' ? '✓' : p.state === 'declined' ? '✗' : '…';
+      const res = done && p.place ? p.score + '/10 · ' + secs(p.time) : !done && p.me && p.score != null ? p.score + '/10' : p.state === 'declined' ? 'declined' : !done && p.state === 'played' ? 'played' : done ? 'did not play' : 'not yet';
+      [st, p.nick + (p.me ? ' (you)' : '') + (p.grade && !p.me ? ' · ' + gradeTxt(p.grade) : ''), res].forEach(v => tr.append(el('td', '', v)));
+      t.append(tr);
+    });
+    return t;
+  };
   const duelsTab = body => {
     const D = me.duels || [];
-    if (!D.length) { body.append(el('div', 'card', 'No duels yet. Start one with ➕ New duel!')); return; }
+    if (!D.length) { body.append(el('div', 'card', 'No matches yet. Start one with ➕ New duel / competition!')); return; }
     const order = D.slice().sort((a, b) => (b.needsMe ? 1 : 0) - (a.needsMe ? 1 : 0));
     order.forEach(d => {
-      const box = el('div', 'duel' + (d.needsMe ? ' me' : ''));
-      const head = el('div', 't', (d.mine ? 'You → ' : '') + d.other + (d.otherGrade ? ' (' + gradeTxt(d.otherGrade) + ')' : '') + (d.mine ? '' : ' → you'));
-      box.append(head, el('div', 'hint', d.title + ' · ' + (KIND[d.kind] || d.kind)));
+      const box = el('div', 'duel' + (d.needsMe ? ' me' : '')), n = d.players.length;
+      box.append(el('div', 't', (n === 2 ? '⚔️ Duel' : '🏁 Competition of ' + n) + ' · ' + (d.mine ? 'started by you' : 'from ' + d.creator)),
+        el('div', 'hint', d.title + ' · ' + (KIND[d.kind] || d.kind)));
       const line = el('div', 'row');
       if (d.status === 'done') {
-        line.append(el('span', d.won ? 'won' : d.draw ? '' : 'lost', d.won ? '🏆 You won' : d.draw ? '🤝 Draw' : 'You lost'),
-          el('span', '', 'You ' + d.myScore + ' : ' + d.otherScore + ' ' + d.other), el('span', 'hint', secs(d.myTime) + ' / ' + secs(d.otherTime)));
-      } else if (d.status === 'declined') line.append(el('span', 'hint', d.mine ? d.other + ' declined.' : 'You declined.'));
-      else if (d.status === 'expired') line.append(el('span', 'hint', '⌛ Time ran out – no winner.'));
+        line.append(el('span', d.myPlace === 1 ? 'won' : '', d.myPlace ? (MEDAL[d.myPlace] || '') + ' You are ' + d.myPlace + '. of ' + d.players.filter(p => p.place).length + (d.myBonus ? ' · +' + d.myBonus + ' points' : '') : 'You did not play.'));
+      } else if (d.status === 'declined') line.append(el('span', 'hint', d.mine ? 'Everybody declined.' : 'Declined.'));
+      else if (d.status === 'expired') line.append(el('span', 'hint', '⌛ Time ran out – no result.'));
       else if (d.needsMe) {
-        const play = el('button', 'btn primary small', d.mine ? '▶ Finish your turn' : '▶ Accept and play'); play.onclick = () => playDuel(d.id);
+        const play = el('button', 'btn primary small', d.mine ? '▶ Play your turn' : '▶ Accept and play'); play.onclick = () => playDuel(d.id);
         line.append(play);
         if (!d.mine) {
           const no = el('button', 'btn small', 'Decline');
@@ -241,8 +259,9 @@
           line.append(no);
         }
         line.append(el('span', 'hint', 'until ' + when(d.deadline)));
-      } else line.append(el('span', 'hint', 'You: ' + d.myScore + '/10 · waiting for ' + d.other + ' (until ' + when(d.deadline) + ')'));
-      box.append(line); body.append(box);
+      } else if (d.myState === 'declined') line.append(el('span', 'hint', 'You declined.'));
+      else line.append(el('span', 'hint', 'You: ' + d.myScore + '/10 · waiting for the others (until ' + when(d.deadline) + ')'));
+      box.append(line, rankTable(d.players, d.status === 'done')); body.append(box);
     });
     const r = el('button', 'btn small', '↻ Refresh'); r.style.marginTop = '12px'; r.onclick = load; body.append(r);
   };
@@ -250,17 +269,24 @@
   const newTab = body => {
     const c = el('div', 'card'); body.append(c);
     if (!(me.players || []).length) { c.textContent = 'Nobody else has joined yet. Ask your friends to join!'; return; }
-    const opp = el('select'); me.players.forEach(p => opp.append(new Option(p.nick + (p.grade ? ' · ' + gradeTxt(p.grade) : ''), p.nick)));
+    const MAX = me.maxOpp || 4, picked = [], chips = el('div', 'chips'), pickInfo = el('div', 'hint');
+    const showPick = () => {
+      [...chips.children].forEach(b => { const on = picked.includes(b.dataset.nick); b.classList.toggle('on', on); b.disabled = !on && picked.length >= MAX; });
+      pickInfo.textContent = picked.length ? (picked.length === 1 ? '⚔️ A duel with ' + picked[0] : '🏁 A competition of ' + (picked.length + 1) + ': you, ' + picked.join(', ')) : 'Tap 1 player for a duel, or up to ' + MAX + ' for a competition.';
+    };
+    me.players.forEach(p => { const b = el('button', 'chip', p.nick + (p.grade ? ' · ' + p.grade + '.' : '')); b.dataset.nick = p.nick;
+      b.onclick = () => { const i = picked.indexOf(p.nick); if (i >= 0) picked.splice(i, 1); else if (picked.length < MAX) picked.push(p.nick); showPick(); }; chips.append(b); });
+    showPick();
     const src = el('select'); src.append(new Option('Extra practice (all grades)', 'extra'));
     (window.CLASSES || []).filter(x => x.ready).forEach(x => src.append(new Option(x.book + ' (' + x.title + '. razred)', x.id)));
     const unit = el('select'), level = el('select');
     [['easy', '🟢 Easy'], ['medium', '🟡 Medium'], ['hard', '🔴 Hard']].forEach(([v, t]) => level.append(new Option(t, v)));
     const kind = el('select'); kind.append(new Option('Vocabulary (15 s per question)', 'vocab'), new Option('Mixed: test, gaps, words (20 s per question)', 'mixed'));
-    const out = el('div'), go = el('button', 'btn primary', '⚔️ Challenge and play');
+    const out = el('div'), go = el('button', 'btn primary', '⚔️ Invite and play');
     const lab = t => el('label', '', t);
     const levelLab = lab('Level');
-    c.append(lab('Opponent / Nasprotnik'), opp, lab('Book or Extra practice'), src, lab('Unit / topic'), unit, levelLab, level, lab('Questions'), kind,
-      el('p', 'hint', 'You play first: 10 questions, the faster the better. Your opponent then has 2 days to play the same questions.'), go, out);
+    c.append(lab('Opponents / Nasprotniki (1–' + MAX + ')'), chips, pickInfo, lab('Book or Extra practice'), src, lab('Unit / topic'), unit, levelLab, level, lab('Questions'), kind,
+      el('p', 'hint', 'You play first: 10 questions, the faster the better. The others then have 2 days to play the same questions. Ranking: more right answers first, then the time.'), go, out);
     const fill = async () => {
       unit.replaceChildren(); const isX = src.value === 'extra';
       levelLab.classList.toggle('hidden', !isX); level.classList.toggle('hidden', !isX);
@@ -270,6 +296,7 @@
     src.onchange = fill; fill();
     go.onclick = async () => {
       out.replaceChildren(); let source, title, book = src.value, set = unit.value;
+      if (!picked.length) { out.append(msg('Choose at least one opponent. / Izberi vsaj enega nasprotnika.')); return; }
       if (book === 'extra') {
         const s = EXTRA.find(x => x.id === set); if (!s) return; const lv = (s.levels || {})[level.value] || (level.value === 'easy' ? s : null);
         if (!lv) { out.append(msg('This topic has no such level.')); return; }
@@ -279,11 +306,11 @@
         source = u; title = (window.CLASSES.find(x => x.id === book) || {}).book + ' · ' + u.unit + ' ' + u.title;
       }
       const qs = buildQs(source, kind.value);
-      if (!qs) { out.append(msg('Not enough questions here for a duel. Choose another unit or "Mixed".')); return; }
+      if (!qs) { out.append(msg('Not enough questions here. Choose another unit or "Mixed".')); return; }
       go.disabled = true;
-      const j = await api('cmpchallenge', { duel: { opp: opp.value, book, set, title, kind: kind.value, qs } });
+      const j = await api('cmpchallenge', { duel: { opps: picked.slice(), book, set, title, kind: kind.value, qs } });
       go.disabled = false;
-      if (!j.ok) { out.append(msg(errText(j.error))); return; }
+      if (!j.ok) { out.append(msg(errText(j.error, j))); return; }
       playDuel(j.id);
     };
   };
@@ -320,8 +347,10 @@
       try { localStorage.removeItem(KEY); } catch (e) {}
       if (!r.ok) { load(); return; }
       card.replaceChildren(el('div', 'big', r.score + ' / 10'), el('p', '', '⏱️ ' + secs(r.time)));
-      if (r.status === 'done') card.append(el('div', 'big ' + (r.won ? 'won' : r.draw ? '' : 'lost'), (r.won ? '🏆 You won! ' : r.draw ? '🤝 Draw ' : 'You lost ') + r.score + ' : ' + r.otherScore + (r.score === r.otherScore && !r.draw ? ' (' + (r.won ? 'you were faster' : 'your opponent was faster') + ')' : '')));
-      else card.append(el('p', 'hint', 'Now your opponent plays the same questions. You will see the result in My duels.'));
+      if (r.status === 'done') {
+        card.append(el('div', 'big ' + (r.place === 1 ? 'won' : ''), (MEDAL[r.place] || '') + ' You are ' + r.place + '. of ' + r.ranking.length + (r.bonus ? ' · +' + r.bonus + ' points' : '')));
+        card.append(rankTable(r.ranking.map(x => Object.assign({ state: 'played' }, x)), true));
+      } else card.append(el('p', 'hint', 'Now the others play the same questions. You will see the ranking in My matches.'));
       card.append(el('h2', '', 'Check your answers / Preveri odgovore'));
       const X = window.EXPLAIN || {};
       qs.forEach((q, k) => {
@@ -334,11 +363,11 @@
         }
         card.append(d);
       });
-      const b = el('button', 'btn primary', '← My duels'); b.style.marginTop = '14px'; b.onclick = () => { tab = 'duels'; load(); }; card.append(b);
+      const b = el('button', 'btn primary', '← My matches'); b.style.marginTop = '14px'; b.onclick = () => { tab = 'duels'; load(); }; card.append(b);
     };
-    if (st.ans.length) card.append(el('p', 'hint', 'Continuing your duel (question ' + (st.ans.length + 1) + ').'));
+    if (st.ans.length) card.append(el('p', 'hint', 'Continuing (question ' + (st.ans.length + 1) + ').'));
     const go = el('button', 'btn primary', st.ans.length ? '▶ Continue' : '▶ Start – 10 questions'); go.onclick = next;
-    card.append(el('h2', '', j.title), el('p', '', (j.kind === 'vocab' ? 15 : 20) + ' seconds per question. Right answers count first, then the time.'), go);
+    card.append(el('h2', '', (j.n > 2 ? '🏁 Competition of ' + j.n : '⚔️ Duel') + ': ' + j.title), el('p', '', (j.kind === 'vocab' ? 15 : 20) + ' seconds per question. Right answers count first, then the time.'), go);
   };
 
   // ---------------------------------------------------------------- league
@@ -353,7 +382,7 @@
     j.top.forEach(x => { const tr = el('tr', x.me ? 'mine' : ''); [x.place + '.', x.nick, gradeTxt(x.grade), x.points].forEach(v => tr.append(el('td', '', String(v)))); t.append(tr); });
     c.replaceChildren(t);
     if (j.me && !j.top.some(x => x.me)) c.append(el('p', '', 'You: ' + j.me.place + '. of ' + j.me.of + ' · ' + j.me.points + ' points'));
-    c.append(el('p', 'hint', 'Points: 1 for every right answer in the exercises (from the day you joined), +2 for every duel you play, +5 for a win. ' + j.from.split('-').reverse().join('. ') + ' – ' + j.to.split('-').reverse().join('. ')));
+    c.append(el('p', 'hint', 'Points: 1 for every right answer in the exercises (from the day you joined), +2 for every duel or competition you play, +5 / +3 / +1 for 1st / 2nd / 3rd place (not for the last place). ' + j.from.split('-').reverse().join('. ') + ' – ' + j.to.split('-').reverse().join('. ')));
   };
 
   const meTab = body => {
@@ -388,12 +417,16 @@
     });
     pc.append(j.players.some(p => !p.left) ? t : el('p', 'hint', 'Nobody has joined yet.'), el('p', 'hint', 'Yellow rows: nicknames you have not seen yet.'));
     try { localStorage.setItem('duelAdmin.seen', JSON.stringify(j.players.map(p => p.row + '|' + p.nick))); } catch (e) {}
-    const dc = el('div', 'card'); dc.append(el('h2', '', 'Duels'));
-    if (!j.duels.length) dc.append(el('p', 'hint', 'No duels yet.'));
+    const dc = el('div', 'card'); dc.append(el('h2', '', 'Duels and competitions'));
+    if (!j.duels.length) dc.append(el('p', 'hint', 'None yet.'));
     else {
-      const ST = { wait: 'challenger playing', open: 'waiting for opponent', done: 'done', declined: 'declined', expired: 'expired' };
-      const dt = el('table'), h2 = el('tr'); ['Created', 'Challenger', 'Opponent', 'Questions', 'Result', 'Winner'].forEach(h => h2.append(el('th', '', h))); dt.append(h2);
-      j.duels.forEach(d => { const tr = el('tr'); [d.created, d.a, d.b, d.title + ' · ' + (KIND[d.kind] || d.kind), d.status === 'done' ? d.aScore + ' : ' + d.bScore : ST[d.status] || d.status, d.status === 'done' ? (d.winner || 'draw') : ''].forEach(v => tr.append(el('td', '', String(v)))); dt.append(tr); });
+      const ST = { wait: 'creator playing', open: 'others playing', done: 'done', declined: 'all declined', expired: 'expired' };
+      const PS = { invited: 'not yet', declined: 'declined', played: 'played' };
+      const dt = el('table'), h2 = el('tr'); ['Created', 'Started by', 'Questions', 'Status', 'Players (ranking)'].forEach(h => h2.append(el('th', '', h))); dt.append(h2);
+      j.duels.forEach(d => { const tr = el('tr');
+        [d.created, d.creator, d.title + ' · ' + (KIND[d.kind] || d.kind), ST[d.status] || d.status].forEach(v => tr.append(el('td', '', String(v))));
+        const td = el('td'); d.players.forEach(p => td.append(el('div', '', (p.place ? p.place + '. ' : '') + p.name + ' – ' + (p.score != null ? p.score + '/10' : PS[p.state] || p.state))));
+        tr.append(td); dt.append(tr); });
       dc.append(dt);
     }
     main.replaceChildren(el('p', 'hint', 'Teacher view: real names are shown only here.'), top, pc, dc);

@@ -77,3 +77,16 @@ An optional competition for pupils in the English exercises: **duels** (one pupi
 1. Nicknames are **shown at once** (no approval first); the teacher can change or remove them.
 2. A challenged pupil has **2 days**; a duel has **10 questions**, about 20 s each (vocabulary 15 s).
 3. League points: **1 per right answer** in a finished activity, **+5 for a duel win, +2 for playing a duel**.
+
+## Competitions of up to 5 players (decisions of the teacher, 9 Dec 2026, the same evening)
+
+A duel is now a competition of 2; a pupil can also start a competition of up to 5.
+- The creator **invites 1–4 players** by nickname; each invited player accepts (plays) or declines.
+- Everybody plays the same 10 questions **when they want, within 2 days**; the creator plays first.
+- Result: a **ranking** (more right answers first, then the shorter time; exactly the same score and time share a place). The match is
+  final when everybody has played or declined, or when the 2 days are over and at least 2 have played (otherwise it expires).
+- League points: +2 for every finished match played, **+5 / +3 / +1 for places 1 / 2 / 3, never for the last place** (a duel: +5 for the
+  winner, nothing for a draw).
+- Storage: hidden tabs `Tekme` (one row per match) and `Tekme_igralci` (one row per player of a match); the old tab `Dvoboji` was
+  never used and can be deleted.
+- Limits as before: 3 open matches started by a pupil, 5 matches a day, the same two players at most twice a day.
