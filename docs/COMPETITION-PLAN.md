@@ -90,3 +90,16 @@ A duel is now a competition of 2; a pupil can also start a competition of up to 
 - Storage: hidden tabs `Tekme` (one row per match) and `Tekme_igralci` (one row per player of a match); the old tab `Dvoboji` was
   never used and can be deleted.
 - Limits as before: 3 open matches started by a pupil, 5 matches a day, the same two players at most twice a day.
+
+## Consent (decisions of the teacher, 9 Dec 2026)
+
+Nobody is put into a match without agreeing.
+- An invited pupil first sees **"✓ Accept / No, thanks"** – no playing yet. The match starts as soon as **at least one** invited player has
+  accepted; then everyone who accepted plays (the creator too, in any order), within 2 days of the invitation.
+- **Visibility:** other players see only the creator and those who accepted. The creator sees only counts ("2 invitations waiting · 1 said
+  no"), never names of pupils who have not accepted or said no. A finished match a pupil said no to disappears from their list.
+- **"Others may invite me"** switch in the 👤 tab (Igralci column G 'Brez povabil' = 'ne'): when off, the pupil is not in the list of
+  opponents and cannot be invited; they can still invite others and collect league points.
+- Statuses: invite (nobody has accepted yet) → open (playing) → done / expired; declined when all said no. Player states: invited →
+  accepted → played, or declined.
+- The teacher sees everything with real names, including who said no.
