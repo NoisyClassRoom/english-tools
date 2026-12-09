@@ -58,6 +58,7 @@
   .msg { padding: 10px 14px; border-radius: 10px; margin-top: 10px; }
   .msg.err { background: var(--bad-soft); } .msg.ok { background: var(--good-soft); }
   .new { background: var(--warn-soft); }
+  .demobar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--warn-soft); border: 2px dashed #e0b84c; border-radius: 10px; padding: 8px 12px; margin-top: 10px; font-size: 16px; }
   .big { font-size: 34px; font-weight: 700; text-align: center; margin: 10px 0; }
 </style>
 </head>
@@ -66,6 +67,7 @@
   <div class="row"><h1>⚔️ Duels and league</h1><span class="spacer"></span><a id="back" href="../exercises/">← English exercises</a></div>
   <div class="hint">Dvoboji in liga · prostovoljno</div>
   <div id="who" class="who"></div>
+  <div id="demo" class="demobar hidden"></div>
   <div id="main"></div>
 </main>
 <script src="../exercises/classes.js"></script>
@@ -95,7 +97,9 @@
     closed: 'This match is closed. / Ta tekma je zaključena.', notyet: 'The player who started it has not finished yet. / Izzivalec še ni končal.', notfound: 'Match not found.',
     token: 'Your sign-in ran out. Sign in again. / Prijava je potekla.', data: 'Something went wrong with the questions. Try another unit.', net: 'No connection. Try again. / Ni povezave.' };
   const errText = (e, j) => (ERR[e] || ('Error: ' + e)) + (j && j.who ? j.who.join(', ') : '');
+  let demo = null;                                           // the teacher's "Pupil view (preview)": sample data in this page only, see makeDemo
   const api = async (action, extra) => {
+    if (demo) return demo(action, extra || {});
     try {
       const r = await fetch(Track.config.endpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, token: Track.token() }, extra || {})) });
       return await r.json();
@@ -171,6 +175,88 @@
       qs = shuffle(qs);
     }
     return qs.length === 10 ? qs : null;
+  };
+
+  // ---------------------------------------------------------------- the teacher's pupil preview
+  // Answers the same actions as the server, from invented players and matches kept in this page only: nothing is sent or saved,
+  // and no pupil sees anything. The questions are real (Extra practice: Animals, easy).
+  const makeDemo = () => {
+    const ex = EXTRA.find(s => s.id === 'animals') || EXTRA[0], lv = (ex.levels || {}).easy || ex;
+    const mkQs = () => buildQs({ words: lv.words, sentences: lv.sentences, tests: [] }, 'vocab');
+    const title = ex.title + ' · Easy', now = Date.now(), tag = 'demo' + now + '_';
+    const players = [['Orel', 8], ['Lisica', 6], ['Medo', 9], ['Sova', 7], ['Jez', 5]].map(([nick, grade]) => ({ nick, grade }));
+    const S = { joined: false, nick: '', n: 0, matches: [] };
+    const add = o => { o.id = tag + (++S.n); o.qs = o.qs || mkQs(); o.deadline = String(now + 36 * 36e5); S.matches.unshift(o); return o; };
+    const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
+    // a finished competition, then an invitation from Orel (Orel has played, Medo not yet)
+    add({ creator: 'Sova', kind: 'vocab', title, me: { state: 'played', score: 8, time: 45200 },
+      others: [{ nick: 'Sova', grade: 7, state: 'played', score: 7, time: 41000 }, { nick: 'Jez', grade: 5, state: 'played', score: 8, time: 52800 }, { nick: 'Lisica', grade: 6, state: 'declined' }] });
+    add({ creator: 'Orel', kind: 'vocab', title, me: { state: 'invited' }, others: [{ nick: 'Orel', grade: 8, state: 'played', score: 8, time: 38400 }, { nick: 'Medo', grade: 9, state: 'invited' }] });
+    const all = o => o.others.map(p => Object.assign({ me: false }, p)).concat([Object.assign({ nick: S.nick || 'You', grade: 7, me: true }, o.me)]);
+    const status = o => {
+      const ps = all(o), mine = !o.creator;
+      if (o.others.every(p => p.state === 'declined')) return 'declined';
+      if (mine && o.me.state !== 'played') return 'wait';
+      return ps.every(p => p.state !== 'invited') ? 'done' : 'open';
+    };
+    const rank = o => {
+      const ps = all(o), done = status(o) === 'done', played = ps.filter(p => p.state === 'played').sort((a, b) => b.score - a.score || a.time - b.time);
+      played.forEach((p, k) => { const prev = played[k - 1]; p.place = prev && prev.score === p.score && prev.time === p.time ? prev.place : k + 1; });
+      const worst = played.length ? played[played.length - 1].place : 0;
+      played.forEach(p => { p.bonus = p.place < worst ? ([5, 3, 1][p.place - 1] || 0) : 0; });
+      return ps.map(p => Object.assign({}, p, { score: done || p.me ? p.score : null, time: done ? p.time : 0, place: done ? p.place || 0 : 0 })).sort((a, b) => (a.place || 99) - (b.place || 99));
+    };
+    const find = id => S.matches.find(o => o.id === id);
+    return async (action, d) => {
+      await new Promise(r => setTimeout(r, 150));
+      if (action === 'cmpme') S.matches.forEach(o => {         // the preview: the invented players of your own match play when you look at My matches the second time (↻ Refresh)
+        if (o.creator || o.me.state !== 'played') return;
+        if (o.shown) o.others.forEach(p => { if (p.state === 'invited') Object.assign(p, { state: 'played', score: rnd(4, 9), time: rnd(30, 80) * 1000 }); }); else o.shown = true;
+      });
+      if (action === 'cmpme') return { ok: true, on: true, allowed: true, pupil: true, teacher: false, joined: S.joined, nick: S.nick, grade: 7, maxOpp: 4, players,
+        duels: !S.joined ? [] : S.matches.map(o => { const st = status(o), ps = rank(o), mp = ps.find(p => p.me);
+          return { id: o.id, mine: !o.creator, creator: o.creator || S.nick, title: o.title, kind: o.kind, status: st, deadline: o.deadline, myState: o.me.state,
+            myScore: o.me.score == null ? null : o.me.score, myTime: o.me.time || 0, myPlace: mp.place, myBonus: st === 'done' && mp.place ? rankBonus(o) : 0,
+            needsMe: (st === 'wait' && !o.creator) || (st === 'open' && o.me.state === 'invited'), players: ps }; }) };
+      if (action === 'cmpjoin') { const n = String(d.nick || '').trim(); if (!/^[A-Za-z0-9ČčŠšŽžĆćĐđ_-]{3,16}$/.test(n)) return { ok: false, error: 'nick' };
+        if (players.some(p => p.nick.toLowerCase() === n.toLowerCase())) return { ok: false, error: 'taken' }; S.joined = true; S.nick = n; return { ok: true, nick: n }; }
+      if (action === 'cmpleave') { S.joined = false; return { ok: true }; }
+      if (action === 'cmpchallenge') { const x = d.duel || {}; if (!(x.opps || []).length) return { ok: false, error: 'opp' };
+        const o = add({ creator: '', kind: x.kind, title: x.title, qs: x.qs, me: { state: 'invited' }, others: x.opps.map(nk => Object.assign({ state: 'invited' }, players.find(p => p.nick === nk))) });
+        return { ok: true, id: o.id }; }
+      const o = find(d.id); if (!o) return { ok: false, error: 'notfound' };
+      if (action === 'cmpstart') return o.me.state !== 'invited' ? { ok: false, error: 'closed' } : { ok: true, title: o.title, kind: o.kind, n: o.others.length + 1, qs: o.qs.map(q => ({ q: q.q, o: q.o })) };
+      if (action === 'cmpdecline') { o.me.state = 'declined'; return { ok: true }; }
+      if (action === 'cmpanswer') {
+        const score = o.qs.reduce((s, q, k) => s + ((d.answers || [])[k] === q.a ? 1 : 0), 0), time = (d.times || []).reduce((a, b) => a + b, 0);
+        o.me = { state: 'played', score, time };
+        if (o.creator) o.others.forEach(p => { if (p.state === 'invited') Object.assign(p, { state: 'played', score: rnd(4, 9), time: rnd(30, 80) * 1000 }); });   // the preview lets the others play at once
+        const st = status(o), ps = rank(o), mp = ps.find(p => p.me);
+        return { ok: true, score, time, right: o.qs.map(q => q.a), status: st, place: mp.place, bonus: st === 'done' ? rankBonus(o) : 0, ranking: st === 'done' ? ps.filter(p => p.place) : [] };
+      }
+      return { ok: false, error: 'demo' };
+    };
+    function rankBonus(o) {                                    // my bonus points in a finished match
+      const played = all(o).filter(p => p.state === 'played').sort((a, b) => b.score - a.score || a.time - b.time);
+      played.forEach((p, k) => { const prev = played[k - 1]; p.place = prev && prev.score === p.score && prev.time === p.time ? prev.place : k + 1; });
+      const worst = played[played.length - 1].place, m = played.find(p => p.me); return m && m.place < worst ? ([5, 3, 1][m.place - 1] || 0) : 0;
+    }
+  };
+  const demoLeague = (period, scope) => {
+    const rows = [['Orel', 8, 64], ['Sova', 7, 51], ['Lisica', 6, 47], ['Medo', 9, 33], ['Jez', 5, 21], [me.nick || 'You', 7, 40, true]]
+      .map(([nick, grade, p, mine]) => ({ nick, grade, points: period === 'month' ? p * 3 + (mine ? 5 : 0) : p, me: !!mine })).filter(x => scope !== 'grade' || x.grade === 7)
+      .sort((a, b) => b.points - a.points);
+    rows.forEach((x, k) => { x.place = k + 1; });
+    const d = new Date(), iso = x => x.toISOString().slice(0, 10), mon = new Date(d.getTime() - ((d.getDay() + 6) % 7) * 864e5);
+    return { ok: true, from: period === 'month' ? iso(d).slice(0, 8) + '01' : iso(mon), to: iso(d), top: rows, me: null };
+  };
+  const startDemo = () => {
+    demo = makeDemo(); const inner = demo; tab = 'duels';
+    demo = async (action, d) => action === 'cmpleague' ? demoLeague(d.period, d.scope) : inner(action, d);
+    const bar = $('#demo'), back = el('button', 'btn small', '← Back to the teacher view');
+    back.onclick = () => { demo = null; bar.classList.add('hidden'); tab = 'duels'; load(); };
+    bar.replaceChildren(el('span', '', '👀 Pupil view (preview): invented players and sample data. Nothing is saved and no pupil sees anything.'), back);
+    bar.classList.remove('hidden'); load();
   };
 
   // ---------------------------------------------------------------- state and screens
@@ -432,7 +518,9 @@
         tr.append(td); dt.append(tr); });
       dc.append(dt);
     }
-    main.replaceChildren(el('p', 'hint', 'Teacher view: real names are shown only here.'), top, pc, dc);
+    const pv = el('button', 'btn', '👀 Pupil view (preview)'); pv.onclick = startDemo;
+    const head = el('div', 'row'); head.append(el('p', 'hint', 'Teacher view: real names are shown only here.'), el('span', 'spacer'), pv);
+    main.replaceChildren(head, top, pc, dc);
   };
 
   Track.onChange(load);
