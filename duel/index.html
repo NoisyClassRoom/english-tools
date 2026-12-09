@@ -63,7 +63,7 @@
 </head>
 <body>
 <main>
-  <div class="row"><h1>⚔️ Duels and league</h1><span class="spacer"></span><a href="../exercises/">← English exercises</a></div>
+  <div class="row"><h1>⚔️ Duels and league</h1><span class="spacer"></span><a id="back" href="../exercises/">← English exercises</a></div>
   <div class="hint">Dvoboji in liga · prostovoljno</div>
   <div id="who" class="who"></div>
   <div id="main"></div>
@@ -85,6 +85,9 @@
   const shuffle = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const uniq = a => [...new Set(a.map(x => String(x).trim()).filter(Boolean))];
   const main = $('#main');
+  // back to the class the pupil came from (the card on the exercise page adds ?from=<class>), so the site's frame shows the same exercises again
+  const from = new URLSearchParams(location.search).get('from');
+  if (from && /^[a-z0-9]{1,10}$/.test(from)) $('#back').href = '../exercises/?class=' + from;
   const ERR = { paused: 'Duels and league are not open yet. / Dvoboji še niso odprti.', nick: 'Choose a nickname of 3–16 letters or digits (no rude words). / Vzdevek: 3–16 črk ali številk.',
     taken: 'This nickname is taken. Choose another one. / Ta vzdevek je že zaseden.', nopupil: 'Only pupils can take part. / Sodelujejo lahko samo učenci.',
     opp: 'This player is not in the game any more. / Tega igralca ni več.', limit_open: 'You already have 3 open challenges. Wait until they are played. / Imaš že 3 odprte izzive.',

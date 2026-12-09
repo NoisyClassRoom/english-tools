@@ -312,7 +312,7 @@
     if (homeBusy) return homeBusy;
     homeBusy = fetch(Track.config.endpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pupilhome', token }) })
       .then(r => r.json())
-      .then(j => { if (j && j.ok) { if (j.hw && j.hw.ok) renderHw(j.hw.items || []); if (j.prog && j.prog.ok) renderProgress(j.prog); renderGoal(j.srl); $('#cmp').classList.toggle('hidden', !j.cmp); } })
+      .then(j => { if (j && j.ok) { if (j.hw && j.hw.ok) renderHw(j.hw.items || []); if (j.prog && j.prog.ok) renderProgress(j.prog); renderGoal(j.srl); $('#cmp').classList.toggle('hidden', !j.cmp); const c0 = new URLSearchParams(location.search).get('class'); if (c0) $('#cmp').href = '../duel/?from=' + encodeURIComponent(c0); } })
       .catch(() => { /* homework and progress are optional: stay quiet if they cannot be loaded */ })
       .finally(() => { homeBusy = null; });
     return homeBusy;
