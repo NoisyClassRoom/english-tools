@@ -85,7 +85,7 @@ var UNITS = {
 
 // Change this text whenever the code of doPost changes: the health check compares it with what the published web app answers,
 // so it can tell you that the saved code has not been deployed as a new version yet.
-var CODE_VERSION = '2026-12-09.3';
+var CODE_VERSION = '2026-12-10.1';
 
 // ---------------------------------------------------------------- saving results
 
@@ -158,7 +158,8 @@ function doPost(e) {
     if (d.action === 'cmpprefs') return cmpPrefsReply_(d);             // "Others may invite me" on/off
     if (d.action === 'cmpleague') return cmpLeagueReply_(d);           // league table (week / month, school / grade)
     if (d.action === 'cmpadmin') return cmpAdminReply_(d);             // teacher: players with names, duels, pause
-    if (d.action === 'cmpadminset') return cmpAdminSetReply_(d);       // teacher: pause on/off, change a nickname, remove a player               // teacher-only (admin): how often each colleague opened each part of the site                     // teacher-only: tick / untick "already in eAsistent" for chosen grades               // teacher-only: one pupil's grades in every school year
+    if (d.action === 'cmpadminset') return cmpAdminSetReply_(d);
+    if (d.action === 'cmpteachnew') return cmpTeachNewReply_(d);       // teacher: a competition for chosen pupils (they still accept)       // teacher: pause on/off, change a nickname, remove a player               // teacher-only (admin): how often each colleague opened each part of the site                     // teacher-only: tick / untick "already in eAsistent" for chosen grades               // teacher-only: one pupil's grades in every school year
     if (d.action === 'ping') return out_({ ok: true, v: CODE_VERSION });   // no data; used by "Check that everything works" in the Sheet menu
     var who = verify_(d.token);
     if (!who) return out_({ ok: false, error: 'token' });
@@ -3089,12 +3090,15 @@ function rsUsageReply_(d) {
 // ranking (more right answers first, then the shorter time).
 // Consent (decision of the teacher, 9 Dec 2026): an invited pupil first accepts or declines; the match starts when at least one has accepted,
 // and then everyone who accepted plays (the creator too). Other players see only those who accepted (never who was invited or said no), and
-// a pupil can switch invitations off ("Others may invite me", Igralci column G = 'ne'). Hidden tabs: Igralci (players), Tekme (matches), Tekme_igralci (one row per
+// a pupil can switch invitations off ("Others may invite me", Igralci column G = 'ne'). 10 Dec 2026: the teacher can set up a competition
+// for up to 30 joined pupils (they still accept; the teacher does not play; 1–7 days; Tekme column J = '1'), and the league has four tables
+// (points, wins, accuracy, activity) for the week, the month or the school year. Hidden tabs: Igralci (players), Tekme (matches), Tekme_igralci (one row per
 // player of a match). League points: right answers in the saved exercise results from the day of joining, +2 per finished match played,
 // +5 / +3 / +1 for places 1 / 2 / 3 (never for the last place). Switch: script property CMP_ON = 1 (teacher and Roster test pupils can
 // always use it).
 var CMP_PLAYERS = 'Igralci', CMP_PLAYERS_HEADER = ['E-naslov', 'Razred', 'Vzdevek', 'Pridružen', 'Izstopil', 'Spremenil učitelj', 'Brez povabil'];
-var CMP_MATCHES = 'Tekme', CMP_MATCHES_HEADER = ['ID', 'Ustvarjen', 'Ustvaril', 'Knjiga', 'Enota', 'Naslov', 'Vrsta', 'Vprašanja (JSON)', 'Rok'];
+var CMP_MATCHES = 'Tekme', CMP_MATCHES_HEADER = ['ID', 'Ustvarjen', 'Ustvaril', 'Knjiga', 'Enota', 'Naslov', 'Vrsta', 'Vprašanja (JSON)', 'Rok', 'Učitelj'];
+var CMP_TEACH_MAX = 30;
 var CMP_PARTS = 'Tekme_igralci', CMP_PARTS_HEADER = ['ID tekme', 'E-naslov', 'Vloga', 'Stanje', 'Začetek', 'Odgovori', 'Točke', 'Čas (ms)'];
 var CMP_MAX_OPP = 4, CMP_BONUS = [5, 3, 1];
 var CMP_BAD = ['fuck', 'shit', 'sex', 'kurac', 'pizd', 'jeb', 'kurb', 'drek', 'nazi', 'hitler', 'bitch', 'idiot', 'debil', 'peder'];
@@ -3128,7 +3132,7 @@ function cmpMatches_() {
   var M = cmpRows_(CMP_MATCHES, CMP_MATCHES_HEADER), T = cmpRows_(CMP_PARTS, CMP_PARTS_HEADER), byId = {}, list = [], now = new Date().getTime();
   M.rows.forEach(function (r, i) {
     var o = { id: String(r[0]), created: String(r[1]), creator: String(r[2]).toLowerCase(), book: String(r[3]), set: String(r[4]), title: String(r[5]), kind: String(r[6]),
-      qs: String(r[7]), deadline: Number(r[8]) || 0, row: i, players: [] };
+      qs: String(r[7]), deadline: Number(r[8]) || 0, teacher: String(r[9] || '') === '1', row: i, players: [] };
     byId[o.id] = o; list.push(o);
   });
   T.rows.forEach(function (r, i) {
@@ -3171,7 +3175,7 @@ function cmpMeReply_(d) {
     var mine = o.players.filter(function (p) { return p.email === w.email; })[0], done = o.status === 'done', creator = o.creator === w.email, live = o.status === 'invite' || o.status === 'open';
     // shown: the creator and everyone who accepted; invited pupils and those who said no are only counted, and only for the creator
     var shown = o.players.filter(function (p) { return p.email === o.creator || p.email === w.email || p.state === 'accepted' || p.state === 'played'; });
-    return { id: o.id, mine: creator, creator: nickOf(o.creator), title: o.title, kind: o.kind, status: o.status, deadline: String(o.deadline), n: o.players.length,
+    return { id: o.id, mine: creator, creator: o.teacher ? 'Teacher' : nickOf(o.creator), byTeacher: o.teacher, title: o.title, kind: o.kind, status: o.status, deadline: String(o.deadline), n: o.players.length,
       myState: mine.state, myScore: mine.score, myTime: mine.time, myPlace: done ? mine.place || 0 : 0, myBonus: done ? mine.bonus || 0 : 0,
       needsMe: live && (mine.state === 'invited' || (mine.state === 'accepted' && o.status === 'open')),
       waiting: creator ? o.players.filter(function (p) { return p.state === 'invited'; }).length : 0, said_no: creator ? o.players.filter(function (p) { return p.state === 'declined'; }).length : 0,
@@ -3200,6 +3204,12 @@ function cmpLeaveReply_(d) {
   w.P.sh.getRange(w.at + 2, 5).setValue(Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'));
   return out_({ ok: true });
 }
+function cmpQs_(x) {
+  var qs = (x.qs instanceof Array ? x.qs : []).slice(0, 10).map(function (q) { return { q: clip_(q.q, 200), o: (q.o || []).slice(0, 4).map(function (t) { return clip_(t, 120); }), a: Number(q.a) }; })
+    .filter(function (q) { return q.q && q.o.length >= 2 && q.a >= 0 && q.a < q.o.length; });
+  return qs.length === 10 && ['vocab', 'mixed'].indexOf(x.kind) >= 0 ? qs : null;
+}
+function cmpNewId_(C) { var id; do { id = 'T' + Utilities.formatDate(new Date(), TZ, 'yyMMddHHmmss') + Math.floor(Math.random() * 9000 + 1000); } while (C.list.some(function (o) { return o.id === id; })); return id; }
 // d.duel = {opps: [nicknames] (1–4; `opp` = one nickname also works), book, set, title, kind 'vocab'|'mixed', qs: [{q, o: [options], a: index}] × 10}
 function cmpChallengeReply_(d) {
   var w = cmpWho_(d); if (w.error) return out_({ ok: false, error: w.error });
@@ -3210,21 +3220,17 @@ function cmpChallengeReply_(d) {
   names.forEach(function (n) { var e = byNick[n]; if (e && e !== w.email && opps.indexOf(e) < 0) opps.push(e); });
   if (!opps.length || opps.length !== names.length || opps.some(function (e) { return PM[e].noInvites; })) return out_({ ok: false, error: 'opp' });
   if (opps.length > CMP_MAX_OPP) return out_({ ok: false, error: 'toomany' });
-  var qs = (x.qs instanceof Array ? x.qs : []).slice(0, 10).map(function (q) { return { q: clip_(q.q, 200), o: (q.o || []).slice(0, 4).map(function (t) { return clip_(t, 120); }), a: Number(q.a) }; })
-    .filter(function (q) { return q.q && q.o.length >= 2 && q.a >= 0 && q.a < q.o.length; });
-  if (qs.length !== 10 || ['vocab', 'mixed'].indexOf(x.kind) < 0) return out_({ ok: false, error: 'data' });
+  var qs = cmpQs_(x); if (!qs) return out_({ ok: false, error: 'data' });
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var C = cmpMatches_(), today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
     var mineOpen = C.list.filter(function (o) { return o.creator === w.email && (o.status === 'open' || o.status === 'invite'); }).length;
-    var todays = C.list.filter(function (o) { return o.created.slice(0, 10) === today && o.players.some(function (p) { return p.email === w.email; }); });
+    var todays = C.list.filter(function (o) { return !o.teacher && o.created.slice(0, 10) === today && o.players.some(function (p) { return p.email === w.email; }); });
     if (mineOpen >= 3) return out_({ ok: false, error: 'limit_open' }); if (todays.length >= 5) return out_({ ok: false, error: 'limit_day' });
     var twice = opps.filter(function (e) { return todays.filter(function (o) { return o.players.some(function (p) { return p.email === e; }); }).length >= 2; });
     if (twice.length) return out_({ ok: false, error: 'limit_pair', who: twice.map(function (e) { return PM[e].nick; }) });
-    var id, deadline = new Date().getTime() + 2 * 864e5;
-    do { id = 'T' + Utilities.formatDate(new Date(), TZ, 'yyMMddHHmmss') + Math.floor(Math.random() * 9000 + 1000); }   // unique, also for two matches in the same second
-    while (C.list.some(function (o) { return o.id === id; }));
-    C.M.sh.appendRow([id, Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'), w.email, clip_(x.book, 20), clip_(x.set, 60), clip_(x.title, 80), x.kind, JSON.stringify(qs), String(deadline)]);
+    var id = cmpNewId_(C), deadline = new Date().getTime() + 2 * 864e5;      // the id is unique, also for two matches in the same second
+    C.M.sh.appendRow([id, Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'), w.email, clip_(x.book, 20), clip_(x.set, 60), clip_(x.title, 80), x.kind, JSON.stringify(qs), String(deadline), '']);
     C.T.sh.appendRow([id, w.email, 'creator', 'accepted', '', '', '', '']);
     opps.forEach(function (e) { C.T.sh.appendRow([id, e, 'invited', 'invited', '', '', '', '']); });
   } finally { lock.releaseLock(); }
@@ -3286,38 +3292,85 @@ function cmpPrefsReply_(d) {
   w.P.sh.getRange(w.at + 2, 7).setValue(d.invites ? '' : 'ne'); return out_({ ok: true, invites: !!d.invites });
 }
 // league points per player e-mail in [from, to]: right answers in finished activities (from the day of joining) + finished matches
-function cmpPoints_(PM, from, to, list) {
-  var pts = {}; Object.keys(PM).forEach(function (e) { pts[e] = 0; });
+// statistics per player e-mail in [from, to] (only from the day of joining): points (right answers in finished exercises + 2 per finished
+// match played + 5/3/1 by place), exercises (finished exercises and puzzles), matches (finished matches played), wins (1st place with a
+// bonus, so a full tie is not a win), right / asked (answers in the matches played, finished or not)
+function cmpStats_(PM, from, to, list) {
+  var st = {}; Object.keys(PM).forEach(function (e) { st[e] = { points: 0, exercises: 0, matches: 0, wins: 0, right: 0, asked: 0 }; });
   [SHEET, PSHEET].forEach(function (n) {
     var sh = SpreadsheetApp.getActive().getSheetByName(n); if (!sh || sh.getLastRow() < 2) return;
     sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues().forEach(function (r) {
-      var e = String(r[1]).toLowerCase(); if (pts[e] == null || !(r[0] instanceof Date)) return;
+      var e = String(r[1]).toLowerCase(); if (!st[e] || !(r[0] instanceof Date)) return;
       var day = Utilities.formatDate(r[0], TZ, 'yyyy-MM-dd'); if (day < from || day > to || day < PM[e].joined) return;
-      pts[e] += Math.max(0, Math.min(100, Number(r[7]) || 0));
+      st[e].points += Math.max(0, Math.min(100, Number(r[7]) || 0)); st[e].exercises++;
     });
   });
   (list || cmpMatches_().list).forEach(function (o) {
-    if (o.status !== 'done') return; var day = o.created.slice(0, 10); if (day < from || day > to) return;
-    o.ranking.forEach(function (p) { if (pts[p.email] != null) pts[p.email] += 2 + (p.bonus || 0); });
+    var day = o.created.slice(0, 10); if (day < from || day > to) return;
+    o.players.forEach(function (p) { if (st[p.email] && p.state === 'played') { st[p.email].right += p.score || 0; st[p.email].asked += 10; } });
+    if (o.status !== 'done') return;
+    o.ranking.forEach(function (p) { var x = st[p.email]; if (!x) return; x.points += 2 + (p.bonus || 0); x.matches++; if (p.place === 1 && p.bonus) x.wins++; });
   });
-  return pts;
+  return st;
 }
+function cmpPoints_(PM, from, to, list) { var st = cmpStats_(PM, from, to, list), o = {}; Object.keys(st).forEach(function (e) { o[e] = st[e].points; }); return o; }
 function cmpPeriod_(period) {
   var now = new Date(), day = Utilities.formatDate(now, TZ, 'yyyy-MM-dd');
   if (period === 'month') return [day.slice(0, 8) + '01', day];
+  if (period === 'year') { var y = Number(day.slice(0, 4)), m = Number(day.slice(5, 7)); return [(m >= 9 ? y : y - 1) + '-09-01', day]; }   // the school year
   var dow = (Number(Utilities.formatDate(now, TZ, 'u')) || 1) - 1, mon = new Date(now.getTime() - dow * 864e5);   // u = 1 (Monday) … 7
   return [Utilities.formatDate(mon, TZ, 'yyyy-MM-dd'), day];
 }
 // d.period 'week'|'month', d.scope 'school'|'grade'
+// d.period 'week'|'month'|'year', d.scope 'school'|'grade', d.type 'points'|'wins'|'accuracy'|'active'. Accuracy only for players with at
+// least 3 matches played in the period. The teacher gets every row with the real name and class (for the class overview).
+var CMP_TYPES = { points: function (x) { return x.points; }, wins: function (x) { return x.wins; }, accuracy: function (x) { return x.asked >= 30 ? Math.round(x.right / x.asked * 100) : null; },
+  active: function (x) { return x.exercises + x.matches; } };
 function cmpLeagueReply_(d) {
   var w = cmpWho_(d); if (w.error) return out_({ ok: false, error: w.error }); if (!cmpAllowed_(w)) return out_({ ok: false, error: 'paused' });
-  var PM = cmpPlayersMap_(w.P), pr = cmpPeriod_(d.period === 'month' ? 'month' : 'week'), pts = cmpPoints_(PM, pr[0], pr[1]);
-  var list = Object.keys(PM).filter(function (e) { return d.scope !== 'grade' || Number(PM[e].cls[0]) === w.grade; })
-    .map(function (e) { return { e: e, nick: PM[e].nick, grade: Number(PM[e].cls[0]) || 0, points: pts[e] || 0 }; }).sort(function (a, b) { return b.points - a.points || a.nick.localeCompare(b.nick); });
-  var place = 0, last = null; list.forEach(function (x, k) { if (x.points !== last) { place = k + 1; last = x.points; } x.place = place; });
+  var type = CMP_TYPES[d.type] ? d.type : 'points', val = CMP_TYPES[type];
+  var PM = cmpPlayersMap_(w.P), pr = cmpPeriod_(['month', 'year'].indexOf(d.period) >= 0 ? d.period : 'week'), st = cmpStats_(PM, pr[0], pr[1]);
+  var list = Object.keys(PM).filter(function (e) { return w.teacher || d.scope !== 'grade' || Number(PM[e].cls[0]) === w.grade; })
+    .map(function (e) { return { e: e, nick: PM[e].nick, grade: Number(PM[e].cls[0]) || 0, value: val(st[e]), st: st[e] }; }).filter(function (x) { return x.value != null; })
+    .sort(function (a, b) { return b.value - a.value || a.nick.localeCompare(b.nick); });
+  var place = 0, last = null; list.forEach(function (x, k) { if (x.value !== last) { place = k + 1; last = x.value; } x.place = place; });
   var meRow = list.filter(function (x) { return x.e === w.email; })[0];
-  return out_({ ok: true, from: pr[0], to: pr[1], top: list.slice(0, 20).map(function (x) { return { place: x.place, nick: x.nick, grade: x.grade, points: x.points, me: x.e === w.email }; }),
-    me: meRow ? { place: meRow.place, points: meRow.points, of: list.length } : null });
+  var res = { ok: true, type: type, from: pr[0], to: pr[1], top: list.slice(0, 20).map(function (x) { return { place: x.place, nick: x.nick, grade: x.grade, value: x.value, points: x.value, me: x.e === w.email }; }),
+    me: meRow ? { place: meRow.place, value: meRow.value, points: meRow.value, of: list.length } : null };
+  if (w.teacher) {
+    var names = cmpNames_();
+    res.all = list.map(function (x) { return { place: x.place, name: names[x.e] || x.e.split('@')[0], nick: x.nick, cls: PM[x.e].cls, value: x.value, points: x.st.points, exercises: x.st.exercises,
+      matches: x.st.matches, wins: x.st.wins, accuracy: x.st.asked ? Math.round(x.st.right / x.st.asked * 100) : null }; });
+    res.top = [];                                                      // the teacher uses the full list
+  }
+  return out_(res);
+}
+// real names from the Roster (teacher views only)
+function cmpNames_() {
+  var sh = SpreadsheetApp.getActive().getSheetByName(ROSTER), shown = {};
+  if (sh && sh.getLastRow() > 1) sh.getRange(2, 1, sh.getLastRow() - 1, 4).getValues().forEach(function (r) { var e = String(r[0]).trim().toLowerCase(); if (e && !shown[e]) shown[e] = String(r[3]).trim(); });
+  return shown;
+}
+// teacher: a competition for chosen joined pupils. d.comp = {rows: [player row indexes from cmpadmin], days 1–7, book, set, title, kind, qs}.
+// Pupils who switched invitations off are left out (reported back); everybody else still accepts or says no; the teacher does not play.
+function cmpTeachNewReply_(d) {
+  var who = verify_(d.token); if (!who || !isTeacher_(who.email)) return out_({ ok: false, error: 'token' });
+  var x = d.comp || {}, P = cmpRows_(CMP_PLAYERS, CMP_PLAYERS_HEADER), PM = cmpPlayersMap_(P), emails = [], skipped = [];
+  (x.rows instanceof Array ? x.rows : []).forEach(function (i) {
+    var r = P.rows[Number(i)]; if (!r || r[4]) return; var e = String(r[0]).toLowerCase(); if (emails.indexOf(e) >= 0) return;
+    if (PM[e] && PM[e].noInvites) skipped.push(PM[e].nick); else emails.push(e);
+  });
+  if (emails.length < 2) return out_({ ok: false, error: 'few', skipped: skipped });
+  if (emails.length > CMP_TEACH_MAX) return out_({ ok: false, error: 'toomany' });
+  var qs = cmpQs_(x); if (!qs) return out_({ ok: false, error: 'data' });
+  var days = Math.max(1, Math.min(7, Math.round(Number(x.days) || 2)));
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var C = cmpMatches_(), id = cmpNewId_(C), teacher = String(who.email).toLowerCase();
+    C.M.sh.appendRow([id, Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'), teacher, clip_(x.book, 20), clip_(x.set, 60), clip_(x.title, 80), x.kind, JSON.stringify(qs), String(new Date().getTime() + days * 864e5), '1']);
+    emails.forEach(function (e) { C.T.sh.appendRow([id, e, 'invited', 'invited', '', '', '', '']); });
+  } finally { lock.releaseLock(); }
+  return out_({ ok: true, id: id, invited: emails.length, skipped: skipped });
 }
 // teacher: players with real names, the matches, the pause switch
 function cmpAdminReply_(d) {
@@ -3329,7 +3382,7 @@ function cmpAdminReply_(d) {
   var players = P.rows.map(function (r, i) { var e = String(r[0]).toLowerCase(); return { row: i, name: shown[e] || e.split('@')[0], cls: String(r[1]), nick: String(r[2]), joined: cmpDay_(r[3]), left: cmpDay_(r[4]), byTeacher: String(r[5]), noInvites: String(r[6] || '') === 'ne',
     duels: C.list.filter(function (o) { return o.players.some(function (p) { return p.email === e; }); }).length, week: pw[e] || 0, month: pmo[e] || 0 }; });
   return out_({ ok: true, on: cmpOn_(), players: players, duels: C.list.slice().reverse().slice(0, 60).map(function (o) {
-    return { id: o.id, created: o.created, creator: nm(o.creator), title: o.title, kind: o.kind, status: o.status,
+    return { id: o.id, created: o.created, creator: o.teacher ? '👩‍🏫 Teacher' : nm(o.creator), byTeacher: o.teacher, deadline: String(o.deadline), title: o.title, kind: o.kind, status: o.status,
       players: (o.status === 'done' ? o.ranking.concat(o.players.filter(function (p) { return p.state !== 'played'; })) : o.players).map(function (p) {
         return { name: nm(p.email), state: p.state, score: p.score, place: o.status === 'done' ? p.place || 0 : 0 }; }) }; }) });
 }

@@ -95,7 +95,7 @@
     opp: 'This player is not in the game any more. / Tega igralca ni več.', limit_open: 'You already have 3 open challenges. Wait until they are played. / Imaš že 3 odprte izzive.',
     limit_day: 'That is 5 duels today. Come back tomorrow! / Danes si odigral(a) že 5 dvobojev.', limit_pair: 'You have already played twice today with: / Danes si že dvakrat igral(a) z: ', toomany: 'At most 4 opponents. / Največ 4 nasprotniki.',
     closed: 'This match is closed. / Ta tekma je zaključena.', notyet: 'Nobody has accepted yet – you can play as soon as someone does. / Nihče še ni sprejel povabila.', accept: 'Accept the invitation first. / Najprej sprejmi povabilo.', notfound: 'Match not found.',
-    token: 'Your sign-in ran out. Sign in again. / Prijava je potekla.', data: 'Something went wrong with the questions. Try another unit.', net: 'No connection. Try again. / Ni povezave.' };
+    token: 'Your sign-in ran out. Sign in again. / Prijava je potekla.', data: 'Something went wrong with the questions. Try another unit.', net: 'No connection. Try again. / Ni povezave.', few: 'Choose at least 2 pupils (with invitations on). ' };
   const errText = (e, j) => (ERR[e] || ('Error: ' + e)) + (j && j.who ? j.who.join(', ') : '');
   let demo = null;                                           // the teacher's "Pupil view (preview)": sample data in this page only, see makeDemo
   const api = async (action, extra) => {
@@ -255,17 +255,20 @@
       return { ok: false, error: 'demo' };
     };
   };
-  const demoLeague = (period, scope) => {
-    const rows = [['Orel', 8, 64], ['Sova', 7, 51], ['Lisica', 6, 47], ['Medo', 9, 33], ['Jez', 5, 21], [me.nick || 'You', 7, 40, true]]
-      .map(([nick, grade, p, mine]) => ({ nick, grade, points: period === 'month' ? p * 3 + (mine ? 5 : 0) : p, me: !!mine })).filter(x => scope !== 'grade' || x.grade === 7)
-      .sort((a, b) => b.points - a.points);
-    rows.forEach((x, k) => { x.place = k + 1; });
+  const demoLeague = (period0, scope, type) => {
+    const base = [['Orel', 8, 64, 3, 81, 14], ['Sova', 7, 51, 2, 74, 11], ['Lisica', 6, 47, 1, null, 12], ['Medo', 9, 33, 0, 62, 7], ['Jez', 5, 21, 0, null, 5], [me.nick || 'You', 7, 40, 1, 70, 9, true]];
+    const k = period0 === 'year' ? 9 : period0 === 'month' ? 3 : 1;
+    const rows = base.map(([nick, grade, p, w, acc, act, mine]) => ({ nick, grade, me: !!mine,
+      value: type === 'wins' ? w * k : type === 'accuracy' ? acc : type === 'active' ? act * k : p * k })).filter(x => x.value != null && (scope !== 'grade' || x.grade === 7))
+      .sort((a, b) => b.value - a.value);
+    let last = null, place = 0; rows.forEach((x, i) => { if (x.value !== last) { place = i + 1; last = x.value; } x.place = place; });
     const d = new Date(), iso = x => x.toISOString().slice(0, 10), mon = new Date(d.getTime() - ((d.getDay() + 6) % 7) * 864e5);
-    return { ok: true, from: period === 'month' ? iso(d).slice(0, 8) + '01' : iso(mon), to: iso(d), top: rows, me: null };
+    const y = d.getFullYear(), from = period0 === 'year' ? (d.getMonth() >= 8 ? y : y - 1) + '-09-01' : period0 === 'month' ? iso(d).slice(0, 8) + '01' : iso(mon);
+    return { ok: true, type: type || 'points', from, to: iso(d), top: rows, me: null };
   };
   const startDemo = () => {
     demo = makeDemo(); const inner = demo; tab = 'duels';
-    demo = async (action, d) => action === 'cmpleague' ? demoLeague(d.period, d.scope) : inner(action, d);
+    demo = async (action, d) => action === 'cmpleague' ? demoLeague(d.period, d.scope, d.type) : inner(action, d);
     const bar = $('#demo'), back = el('button', 'btn small', '← Back to the teacher view');
     back.onclick = () => { demo = null; bar.classList.add('hidden'); tab = 'duels'; load(); };
     bar.replaceChildren(el('span', '', '👀 Pupil view (preview): invented players and sample data. Nothing is saved and no pupil sees anything.'), back);
@@ -273,7 +276,7 @@
   };
 
   // ---------------------------------------------------------------- state and screens
-  let me = null, tab = 'duels', league = { period: 'week', scope: 'school' };
+  let me = null, tab = 'duels', ttab = 'overview', league = { period: 'week', scope: 'school', type: 'points' };
   const load = async () => {
     if (!Track.enabled) { main.replaceChildren(msg('Sign-in is not set up.')); return; }
     if (!Track.token()) {
@@ -369,6 +372,38 @@
     const r = el('button', 'btn small', '↻ Refresh'); r.style.marginTop = '12px'; r.onclick = load; body.append(r);
   };
 
+  // book / unit / level / kind; get(out) returns {book, set, title, kind, qs} or null (with a message in out)
+  const qPicker = () => {
+    const src = el('select'); src.append(new Option('Extra practice (all grades)', 'extra'));
+    (window.CLASSES || []).filter(x => x.ready).forEach(x => src.append(new Option(x.book + ' (' + x.title + '. razred)', x.id)));
+    const unit = el('select'), level = el('select');
+    [['easy', '🟢 Easy'], ['medium', '🟡 Medium'], ['hard', '🔴 Hard']].forEach(([v, t]) => level.append(new Option(t, v)));
+    const kind = el('select'); kind.append(new Option('Vocabulary (15 s per question)', 'vocab'), new Option('Mixed: test, gaps, words (20 s per question)', 'mixed'));
+    const lab = t => el('label', '', t), levelLab = lab('Level');
+    const fill = async () => {
+      unit.replaceChildren(); const isX = src.value === 'extra';
+      levelLab.classList.toggle('hidden', !isX); level.classList.toggle('hidden', !isX);
+      if (isX) EXTRA.forEach(s0 => unit.append(new Option((s0.icon ? s0.icon + ' ' : '') + s0.title, s0.id)));
+      else { unit.append(new Option('Loading …', '')); const U = await loadBook(src.value); unit.replaceChildren(); U.forEach(u => unit.append(new Option(u.unit + ' – ' + u.title, u.id))); }
+    };
+    src.onchange = fill; fill();
+    const get = out => {
+      let source, title, book = src.value, set = unit.value;
+      if (book === 'extra') {
+        const s0 = EXTRA.find(x => x.id === set); if (!s0) return null; const lv = (s0.levels || {})[level.value] || (level.value === 'easy' ? s0 : null);
+        if (!lv) { out.append(msg('This topic has no such level.')); return null; }
+        source = { words: lv.words, sentences: lv.sentences, tests: [] }; title = s0.title + ' · ' + level.options[level.selectedIndex].text.replace(/^\S+\s/, ''); set = s0.id + '.' + level.value;
+      } else {
+        const u = (loaded[book] || []).find(x => x.id === set); if (!u) return null;
+        source = u; title = (window.CLASSES.find(x => x.id === book) || {}).book + ' · ' + u.unit + ' ' + u.title;
+      }
+      const qs = buildQs(source, kind.value);
+      if (!qs) { out.append(msg('Not enough questions here. Choose another unit or "Mixed".')); return null; }
+      return { book, set, title, kind: kind.value, qs };
+    };
+    return { nodes: [lab('Book or Extra practice'), src, lab('Unit / topic'), unit, levelLab, level, lab('Questions'), kind], get };
+  };
+
   const newTab = body => {
     const c = el('div', 'card'); body.append(c);
     if (!(me.players || []).length) { c.textContent = 'Nobody else has joined yet. Ask your friends to join!'; return; }
@@ -380,38 +415,15 @@
     me.players.forEach(p => { const b = el('button', 'chip', p.nick + (p.grade ? ' · ' + p.grade + '.' : '')); b.dataset.nick = p.nick;
       b.onclick = () => { const i = picked.indexOf(p.nick); if (i >= 0) picked.splice(i, 1); else if (picked.length < MAX) picked.push(p.nick); showPick(); }; chips.append(b); });
     showPick();
-    const src = el('select'); src.append(new Option('Extra practice (all grades)', 'extra'));
-    (window.CLASSES || []).filter(x => x.ready).forEach(x => src.append(new Option(x.book + ' (' + x.title + '. razred)', x.id)));
-    const unit = el('select'), level = el('select');
-    [['easy', '🟢 Easy'], ['medium', '🟡 Medium'], ['hard', '🔴 Hard']].forEach(([v, t]) => level.append(new Option(t, v)));
-    const kind = el('select'); kind.append(new Option('Vocabulary (15 s per question)', 'vocab'), new Option('Mixed: test, gaps, words (20 s per question)', 'mixed'));
-    const out = el('div'), go = el('button', 'btn primary', '✉️ Send the invitation');
-    const lab = t => el('label', '', t);
-    const levelLab = lab('Level');
-    c.append(lab('Opponents / Nasprotniki (1–' + MAX + ')'), chips, pickInfo, lab('Book or Extra practice'), src, lab('Unit / topic'), unit, levelLab, level, lab('Questions'), kind,
+    const qp = qPicker(), out = el('div'), go = el('button', 'btn primary', '✉️ Send the invitation');
+    c.append(el('label', '', 'Opponents / Nasprotniki (1–' + MAX + ')'), chips, pickInfo, ...qp.nodes,
       el('p', 'hint', 'The players you invite first say yes or no. As soon as someone accepts, you and everyone who accepted play the same 10 questions – within 2 days. Ranking: more right answers first, then the time.'), go, out);
-    const fill = async () => {
-      unit.replaceChildren(); const isX = src.value === 'extra';
-      levelLab.classList.toggle('hidden', !isX); level.classList.toggle('hidden', !isX);
-      if (isX) EXTRA.forEach(s => unit.append(new Option((s.icon ? s.icon + ' ' : '') + s.title, s.id)));
-      else { unit.append(new Option('Loading …', '')); const U = await loadBook(src.value); unit.replaceChildren(); U.forEach(u => unit.append(new Option(u.unit + ' – ' + u.title, u.id))); }
-    };
-    src.onchange = fill; fill();
     go.onclick = async () => {
-      out.replaceChildren(); let source, title, book = src.value, set = unit.value;
+      out.replaceChildren();
       if (!picked.length) { out.append(msg('Choose at least one opponent. / Izberi vsaj enega nasprotnika.')); return; }
-      if (book === 'extra') {
-        const s = EXTRA.find(x => x.id === set); if (!s) return; const lv = (s.levels || {})[level.value] || (level.value === 'easy' ? s : null);
-        if (!lv) { out.append(msg('This topic has no such level.')); return; }
-        source = { words: lv.words, sentences: lv.sentences, tests: [] }; title = s.title + ' · ' + level.options[level.selectedIndex].text.replace(/^\S+\s/, ''); set = s.id + '.' + level.value;
-      } else {
-        const u = (loaded[book] || []).find(x => x.id === set); if (!u) return;
-        source = u; title = (window.CLASSES.find(x => x.id === book) || {}).book + ' · ' + u.unit + ' ' + u.title;
-      }
-      const qs = buildQs(source, kind.value);
-      if (!qs) { out.append(msg('Not enough questions here. Choose another unit or "Mixed".')); return; }
+      const q = qp.get(out); if (!q) return;
       go.disabled = true;
-      const j = await api('cmpchallenge', { duel: { opps: picked.slice(), book, set, title, kind: kind.value, qs } });
+      const j = await api('cmpchallenge', { duel: Object.assign({ opps: picked.slice() }, q) });
       go.disabled = false;
       if (!j.ok) { out.append(msg(errText(j.error, j))); return; }
       tab = 'duels'; await load();
@@ -475,18 +487,31 @@
   };
 
   // ---------------------------------------------------------------- league
+  const LTYPES = [['points', '🏆 Points'], ['wins', '🥇 Wins'], ['accuracy', '🎯 Accuracy'], ['active', '🔥 Activity']];
+  const LHELP = { points: 'Points: 1 for every right answer in the exercises (from the day you joined), +2 for every duel or competition you play, +5 / +3 / +1 for 1st / 2nd / 3rd place (not for the last place).',
+    wins: 'Wins: 1st places in duels and competitions.', accuracy: 'Accuracy: % of right answers in your duels and competitions (only players with at least 3).', active: 'Activity: exercises finished + duels and competitions played.' };
+  const fmtVal = (type, v) => type === 'accuracy' ? v + ' %' : String(v);
+  // the switches above a league table; redraw() is called after a change
+  const leagueSwitches = (redraw, withScope) => {
+    const box = el('div'), row1 = el('div', 'tabs'), row2 = el('div', 'row');
+    const mk = (key, val, t, into, cls) => { const b = el('button', cls + (league[key] === val ? (cls === '' ? ' on' : ' primary') : ''), t); b.onclick = () => { league[key] = val; redraw(); }; into.append(b); };
+    LTYPES.forEach(([v, t]) => mk('type', v, t, row1, ''));
+    mk('period', 'week', 'This week', row2, 'btn small'); mk('period', 'month', 'This month', row2, 'btn small'); mk('period', 'year', 'School year', row2, 'btn small');
+    if (withScope) { row2.append(el('span', 'spacer')); mk('scope', 'school', 'Whole school', row2, 'btn small'); mk('scope', 'grade', 'My grade', row2, 'btn small'); }
+    row2.style.marginTop = '8px'; box.append(row1, row2); return box;
+  };
+  const period = j => j.from.split('-').reverse().join('. ') + ' – ' + j.to.split('-').reverse().join('. ');
   const leagueTab = async body => {
-    const sw = el('div', 'row'); body.append(sw);
-    const mk = (key, val, t) => { const b = el('button', 'btn small' + (league[key] === val ? ' primary' : ''), t); b.onclick = () => { league[key] = val; playerView(); }; return b; };
-    sw.append(mk('period', 'week', 'This week'), mk('period', 'month', 'This month'), el('span', 'spacer'), mk('scope', 'school', 'Whole school'), mk('scope', 'grade', 'My grade'));
+    body.append(leagueSwitches(playerView, true));
     const c = el('div', 'card', 'Loading …'); body.append(c);
     const j = await api('cmpleague', league);
     if (!j.ok) { c.replaceChildren(msg(errText(j.error))); return; }
-    const t = el('table'); t.append(el('tr', '')); ['#', 'Nickname', 'Grade', 'Points'].forEach(h => t.firstChild.append(el('th', '', h)));
-    j.top.forEach(x => { const tr = el('tr', x.me ? 'mine' : ''); [x.place + '.', x.nick, gradeTxt(x.grade), x.points].forEach(v => tr.append(el('td', '', String(v)))); t.append(tr); });
-    c.replaceChildren(t);
-    if (j.me && !j.top.some(x => x.me)) c.append(el('p', '', 'You: ' + j.me.place + '. of ' + j.me.of + ' · ' + j.me.points + ' points'));
-    c.append(el('p', 'hint', 'Points: 1 for every right answer in the exercises (from the day you joined), +2 for every duel or competition you play, +5 / +3 / +1 for 1st / 2nd / 3rd place (not for the last place). ' + j.from.split('-').reverse().join('. ') + ' – ' + j.to.split('-').reverse().join('. ')));
+    const head = (LTYPES.find(x => x[0] === j.type) || [])[1] || '';
+    const t = el('table'); t.append(el('tr', '')); ['#', 'Nickname', 'Grade', head.replace(/^\S+\s/, '')].forEach(h => t.firstChild.append(el('th', '', h)));
+    j.top.forEach(x => { const tr = el('tr', x.me ? 'mine' : ''); [x.place + '.', x.nick, gradeTxt(x.grade), fmtVal(j.type, x.value)].forEach(v => tr.append(el('td', '', String(v)))); t.append(tr); });
+    c.replaceChildren(j.top.length ? t : el('p', 'hint', j.type === 'accuracy' ? 'Nobody has played 3 duels or competitions in this time yet.' : 'Nothing here yet.'));
+    if (j.me && !j.top.some(x => x.me)) c.append(el('p', '', 'You: ' + j.me.place + '. of ' + j.me.of + ' · ' + fmtVal(j.type, j.me.value)));
+    c.append(el('p', 'hint', LHELP[j.type] + ' ' + period(j)));
   };
 
   const meTab = body => {
@@ -506,6 +531,14 @@
   const teacherView = async () => {
     main.replaceChildren(el('p', 'hint', 'Loading …'));
     const j = await api('cmpadmin'); if (!j.ok) { main.replaceChildren(msg(errText(j.error))); return; }
+    const pv = el('button', 'btn', '👀 Pupil view (preview)'); pv.onclick = startDemo;
+    const head = el('div', 'row'); head.append(el('p', 'hint', 'Teacher view: real names are shown only here.'), el('span', 'spacer'), pv);
+    const tabs = el('div', 'tabs'), body = el('div');
+    [['overview', '👥 Players and matches'], ['new', '➕ New competition'], ['league', '📊 League and classes']].forEach(([id, t]) => {
+      const b = el('button', ttab === id ? 'on' : '', t); b.onclick = () => { ttab = id; teacherView(); }; tabs.append(b); });
+    main.replaceChildren(head, tabs, body);
+    if (ttab === 'new') return teachNew(body, j);
+    if (ttab === 'league') return teachLeague(body);
     const top = el('div', 'card'), sw = el('button', 'btn primary', j.on ? '⏸️ Pause the competition' : '▶ Switch the competition on');
     top.append(el('p', '', j.on ? '🟢 On: every pupil can join and play.' : '⏸️ Paused: only you and test pupils (Roster category "test") can open it. Pupils do not see the card on the exercise page.'), sw);
     sw.onclick = async () => {
@@ -520,7 +553,7 @@
       [p.name, p.cls, p.nick + (p.byTeacher ? ' ✎' : ''), p.joined, p.noInvites ? 'off' : '✓', p.duels, p.week, p.month].forEach(v => tr.append(el('td', '', String(v))));
       const td = el('td'), ch = el('button', 'btn small', '✎'), rm = el('button', 'btn small', '✕');
       ch.title = 'Change the nickname'; rm.title = 'Remove from the game';
-      ch.onclick = async () => { const n = prompt('New nickname for ' + p.name, p.nick); if (!n) return; const r = await api('cmpadminset', { row: p.row, nick: n }); if (!r.ok) alert(errText(r.error)); teacherView(); };
+      ch.onclick = async () => { const n = prompt('New nickname for ' + p.name, p.nick); if (!n) return; const r2 = await api('cmpadminset', { row: p.row, nick: n }); if (!r2.ok) alert(errText(r2.error)); teacherView(); };
       rm.onclick = async () => { if (!confirm('Remove ' + p.name + ' (' + p.nick + ') from the duels and league?')) return; await api('cmpadminset', { row: p.row, remove: true }); teacherView(); };
       td.append(ch, rm); tr.append(td); t.append(tr);
     });
@@ -532,15 +565,61 @@
       const ST = { invite: 'waiting for answers', open: 'playing', done: 'done', declined: 'all said no', expired: 'expired' };
       const PS = { invited: 'invited, no answer', accepted: 'accepted, not played', declined: 'said no', played: 'played' };
       const dt = el('table'), h2 = el('tr'); ['Created', 'Started by', 'Questions', 'Status', 'Players (ranking)'].forEach(h => h2.append(el('th', '', h))); dt.append(h2);
-      j.duels.forEach(d => { const tr = el('tr');
-        [d.created, d.creator, d.title + ' · ' + (KIND[d.kind] || d.kind), ST[d.status] || d.status].forEach(v => tr.append(el('td', '', String(v))));
+      j.duels.forEach(d => { const tr = el('tr', d.byTeacher ? 'mine' : '');
+        [d.created, d.creator, d.title + ' · ' + (KIND[d.kind] || d.kind), (ST[d.status] || d.status) + (d.byTeacher && (d.status === 'invite' || d.status === 'open') ? ' (until ' + when(d.deadline) + ')' : '')].forEach(v => tr.append(el('td', '', String(v))));
         const td = el('td'); d.players.forEach(p => td.append(el('div', '', (p.place ? p.place + '. ' : '') + p.name + ' – ' + (p.score != null ? p.score + '/10' : PS[p.state] || p.state))));
         tr.append(td); dt.append(tr); });
       dc.append(dt);
     }
-    const pv = el('button', 'btn', '👀 Pupil view (preview)'); pv.onclick = startDemo;
-    const head = el('div', 'row'); head.append(el('p', 'hint', 'Teacher view: real names are shown only here.'), el('span', 'spacer'), pv);
-    main.replaceChildren(head, top, pc, dc);
+    body.append(top, pc, dc);
+  };
+  // the teacher's competition: pupils by name or a whole class (only joined pupils with invitations on), questions, 1–7 days
+  const teachNew = (body, j) => {
+    const c = el('div', 'card'); body.append(c);
+    const P = j.players.filter(p => !p.left), picked = new Set(), out = el('div'), info = el('div', 'hint');
+    if (P.length < 2) { c.append(el('p', 'hint', 'At least 2 pupils have to join first.')); return; }
+    const byCls = {}; P.forEach(p => (byCls[p.cls] = byCls[p.cls] || []).push(p));
+    const groups = el('div'), chipsOf = [];
+    const show = () => { chipsOf.forEach(([b, p]) => b.classList.toggle('on', picked.has(p.row))); info.textContent = picked.size ? picked.size + ' pupils chosen (at most 30). They first accept or say no.' : 'Choose pupils, or a whole class.'; };
+    Object.keys(byCls).sort().forEach(cl => {
+      const row = el('div', 'row'), all = el('button', 'btn small', 'Whole ' + cl); row.style.margin = '8px 0';
+      all.onclick = () => { const can = byCls[cl].filter(p => !p.noInvites), on = can.every(p => picked.has(p.row)); can.forEach(p => on ? picked.delete(p.row) : picked.add(p.row)); show(); };
+      const chips = el('div', 'chips');
+      byCls[cl].forEach(p => { const b = el('button', 'chip', p.name + (p.noInvites ? ' (invitations off)' : '')); b.disabled = !!p.noInvites;
+        b.onclick = () => { picked.has(p.row) ? picked.delete(p.row) : picked.add(p.row); show(); }; chipsOf.push([b, p]); chips.append(b); });
+      row.append(el('b', '', cl), all); groups.append(row, chips);
+    });
+    const qp = qPicker(), days = el('select'); [1, 2, 3, 4, 5, 6, 7].forEach(n => days.append(new Option(n + (n === 1 ? ' day' : ' days'), n))); days.value = '3';
+    const go = el('button', 'btn primary', '✉️ Send the invitations');
+    c.append(el('h2', '', 'New competition'), el('p', 'hint', 'You choose the pupils and the questions; you do not play. Each pupil sees "✉️ Teacher invites you…" and accepts or says no. League points as usual.'),
+      el('label', '', 'Pupils (only those who joined)'), groups, info, ...qp.nodes, el('label', '', 'Open for'), days, el('div', '', ''), go, out);
+    go.style.marginTop = '14px'; show();
+    go.onclick = async () => {
+      out.replaceChildren();
+      if (picked.size < 2) { out.append(msg(ERR.few)); return; } if (picked.size > 30) { out.append(msg('At most 30 pupils.')); return; }
+      const q = qp.get(out); if (!q) return;
+      go.disabled = true; const r2 = await api('cmpteachnew', { comp: Object.assign({ rows: [...picked], days: Number(days.value) }, q) }); go.disabled = false;
+      if (!r2.ok) { out.append(msg(errText(r2.error) + (r2.skipped && r2.skipped.length ? ' Invitations off: ' + r2.skipped.join(', ') : ''))); return; }
+      ttab = 'overview'; await teacherView();
+      main.querySelector('.tabs').after(msg('✉️ ' + r2.invited + ' pupils invited' + (r2.skipped.length ? ' (left out, invitations off: ' + r2.skipped.join(', ') + ')' : '') + '.', 'ok'));
+    };
+  };
+  // the league with real names, and an overview per class
+  const teachLeague = async body => {
+    body.append(leagueSwitches(teacherView, false));
+    const c = el('div', 'card', 'Loading …'), cc = el('div', 'card'); body.append(c, cc);
+    const j = await api('cmpleague', Object.assign({}, league, { scope: 'school' }));
+    if (!j.ok) { c.replaceChildren(msg(errText(j.error))); return; }
+    const A = j.all || [], head = ((LTYPES.find(x => x[0] === j.type) || [])[1] || '').replace(/^\S+\s/, '');
+    const t = el('table'), hr = el('tr'); const act = j.type === 'active'; ['#', 'Name', 'Class', 'Nickname', 'Points', 'Exercises', 'Matches', 'Wins', 'Accuracy'].concat(act ? ['Activity'] : []).forEach(h => hr.append(el('th', '', h))); t.append(hr);
+    A.forEach(x => { const tr = el('tr'); [x.place + '.', x.name, x.cls, x.nick, x.points, x.exercises, x.matches, x.wins, x.accuracy == null ? '–' : x.accuracy + ' %'].concat(act ? [x.value] : []).forEach(v => tr.append(el('td', '', String(v)))); t.append(tr); });
+    c.replaceChildren(el('h2', '', 'League – ' + head + ' · ' + period(j)), A.length ? t : el('p', 'hint', j.type === 'accuracy' ? 'Nobody has played 3 matches in this time yet.' : 'Nothing here yet.'), el('p', 'hint', LHELP[j.type]));
+    // per class (from the points table, so every player is in it)
+    const jp = j.type === 'points' ? j : await api('cmpleague', Object.assign({}, league, { scope: 'school', type: 'points' }));
+    const by = {}; (jp.all || []).forEach(x => { const o = by[x.cls] = by[x.cls] || { n: 0, points: 0, exercises: 0, matches: 0, wins: 0 }; o.n++; o.points += x.points; o.exercises += x.exercises; o.matches += x.matches; o.wins += x.wins; });
+    const ct = el('table'), ch = el('tr'); ['Class', 'Players', 'Points', 'Points per player', 'Exercises', 'Matches played', 'Wins'].forEach(h => ch.append(el('th', '', h))); ct.append(ch);
+    Object.keys(by).sort().forEach(k => { const o = by[k], tr = el('tr'); [k, o.n, o.points, Math.round(o.points / o.n * 10) / 10, o.exercises, o.matches, o.wins].forEach(v => tr.append(el('td', '', String(v)))); ct.append(tr); });
+    cc.replaceChildren(el('h2', '', 'By class · ' + period(jp)), Object.keys(by).length ? ct : el('p', 'hint', 'Nothing here yet.'));
   };
 
   Track.onChange(load);

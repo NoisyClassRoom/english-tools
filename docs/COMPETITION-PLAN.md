@@ -103,3 +103,14 @@ Nobody is put into a match without agreeing.
 - Statuses: invite (nobody has accepted yet) → open (playing) → done / expired; declined when all said no. Player states: invited →
   accepted → played, or declined.
 - The teacher sees everything with real names, including who said no.
+
+## More tables and teacher competitions (decisions of the teacher, 10 Dec 2026)
+
+- **League tables:** 🏆 Points, 🥇 Wins (1st places with a bonus; a full tie is no win), 🎯 Accuracy (% right in duels and competitions,
+  only players with at least 3 played in the period), 🔥 Activity (exercises finished + matches played). Each for this week, this month
+  or the **school year** (from 1 September). Pupils see them by nickname (whole school / my grade).
+- **Teacher, "📊 League and classes":** the same tables with real names, class and every number, plus a **by-class** overview (players,
+  points, points per player, exercises, matches, wins).
+- **Teacher, "➕ New competition":** the teacher picks joined pupils by name or a whole class (at most 30), the questions and how long it
+  is open (1–7 days). The pupils still accept or say no ("✉️ Teacher invites you…"); pupils with invitations switched off are left out.
+  The teacher does not play. It does not count for the pupils' own daily limits; league points as usual. Tekme column J 'Učitelj' = '1'.
