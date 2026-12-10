@@ -85,7 +85,7 @@ var UNITS = {
 
 // Change this text whenever the code of doPost changes: the health check compares it with what the published web app answers,
 // so it can tell you that the saved code has not been deployed as a new version yet.
-var CODE_VERSION = '2026-12-10.1';
+var CODE_VERSION = '2026-12-10.2';
 
 // ---------------------------------------------------------------- saving results
 
@@ -3107,6 +3107,8 @@ function cmpRows_(tab, header) {
   var sh = rsSheet_(tab, header);
   if (sh.getLastColumn() < header.length) sh.getRange(1, 1, 1, header.length).setValues([header]);   // a column added later (Brez povabil)
   return { sh: sh, rows: sh.getLastRow() > 1 ? sh.getRange(2, 1, sh.getLastRow() - 1, header.length).getValues() : [] }; }
+// Sheets turns 'yyyy-MM-dd HH:mm' into a date; read it back as the same text (10 Dec 2026: league points and daily limits missed it)
+function cmpStamp_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd HH:mm') : String(v || ''); }
 function cmpDay_(v) { return v instanceof Date ? Utilities.formatDate(v, TZ, 'yyyy-MM-dd') : String(v || '').slice(0, 10); }
 // who is asking: {email, cls, grade, test, teacher, P: players tab, at: row index or -1, nick}
 function cmpWho_(d) {
@@ -3131,7 +3133,7 @@ function cmpPlayersMap_(P) { var m = {}; P.rows.forEach(function (r) { if (!r[4]
 function cmpMatches_() {
   var M = cmpRows_(CMP_MATCHES, CMP_MATCHES_HEADER), T = cmpRows_(CMP_PARTS, CMP_PARTS_HEADER), byId = {}, list = [], now = new Date().getTime();
   M.rows.forEach(function (r, i) {
-    var o = { id: String(r[0]), created: String(r[1]), creator: String(r[2]).toLowerCase(), book: String(r[3]), set: String(r[4]), title: String(r[5]), kind: String(r[6]),
+    var o = { id: String(r[0]), created: cmpStamp_(r[1]), creator: String(r[2]).toLowerCase(), book: String(r[3]), set: String(r[4]), title: String(r[5]), kind: String(r[6]),
       qs: String(r[7]), deadline: Number(r[8]) || 0, teacher: String(r[9] || '') === '1', row: i, players: [] };
     byId[o.id] = o; list.push(o);
   });
