@@ -312,7 +312,7 @@
     if (homeBusy) return homeBusy;
     homeBusy = fetch(Track.config.endpoint, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ action: 'pupilhome', token }) })
       .then(r => r.json())
-      .then(j => { if (j && j.ok) { if (j.hw && j.hw.ok) renderHw(j.hw.items || []); if (j.prog && j.prog.ok) renderProgress(j.prog); renderGoal(j.srl); $('#cmp').classList.toggle('hidden', !j.cmp); const c0 = new URLSearchParams(location.search).get('class'); if (c0) $('#cmp').href = '../duel/?from=' + encodeURIComponent(c0); } })
+      .then(j => { if (j && j.ok) { if (j.hw && j.hw.ok) renderHw(j.hw.items || []); if (j.prog && j.prog.ok) { renderProgress(j.prog); renderLeague(j.lg); } renderGoal(j.srl); $('#cmp').classList.toggle('hidden', !j.cmp); const c0 = new URLSearchParams(location.search).get('class'); if (c0) $('#cmp').href = '../duel/?from=' + encodeURIComponent(c0); } })
       .catch(() => { /* homework and progress are optional: stay quiet if they cannot be loaded */ })
       .finally(() => { homeBusy = null; });
     return homeBusy;
@@ -439,6 +439,16 @@
     if (srl.reached) card.append(el('div', 'muted', '🏅 Goals reached this year / Doseženi cilji: ' + srl.reached));
     box.append(card);
     box.classList.toggle('hidden', $('#home').classList.contains('hidden'));
+  };
+  // ----- the pupil's place in this week's league (only pupils who joined the duels get it from the server): one line in "My progress" -----
+  const ORD = n => n + (n % 10 === 1 && n % 100 !== 11 ? 'st' : n % 10 === 2 && n % 100 !== 12 ? 'nd' : n % 10 === 3 && n % 100 !== 13 ? 'rd' : 'th');
+  const renderLeague = lg => {
+    const d = $('#prog details'); if (!d || !lg) return;
+    const c0 = new URLSearchParams(location.search).get('class'), a = el('a', 'lg', '🏆 League this week: ' + ORD(lg.place) + ' of ' + lg.of + ' · ' + lg.points + ' point' + (lg.points === 1 ? '' : 's') + ' →');
+    a.href = '../duel/' + (c0 ? '?from=' + encodeURIComponent(c0) : ''); a.style.cssText = 'display:block;margin:8px 0;font-weight:600';
+    const sm = d.querySelector('summary'), small = sm.querySelector('small');
+    if (small) small.textContent += ' · 🏆 ' + ORD(lg.place) + ' in the league';   // seen also while "My progress" is closed
+    sm.after(a);
   };
   // ----- my progress: the pupil's own numbers of this school year (asked from the server once signed in) -----
   const loadProgress = loadHome;

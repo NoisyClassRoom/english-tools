@@ -85,7 +85,7 @@ var UNITS = {
 
 // Change this text whenever the code of doPost changes: the health check compares it with what the published web app answers,
 // so it can tell you that the saved code has not been deployed as a new version yet.
-var CODE_VERSION = '2026-12-10.4';
+var CODE_VERSION = '2026-12-10.5';
 
 // ---------------------------------------------------------------- saving results
 
@@ -470,7 +470,8 @@ function pupilHomeReply_(d) {
   var srl = { on: false };                                            // self-regulation prompts: only while the teacher has switched them on (srlSwitch)
   try { if (srlOn_()) srl = srlState_(who); } catch (e3) { srl = { on: false }; }
   var cmp = false; try { cmp = cmpOn_(); } catch (e4) {}             // duels and league switched on: the exercise page shows its card
-  return out_({ ok: true, hw: hw, prog: prog, srl: srl, cmp: cmp });
+  var lg = null; try { if (cmp) lg = cmpHomeLine_(String(who.email).toLowerCase()); } catch (e5) {}   // "🏆 League this week" in My progress, only for players
+  return out_({ ok: true, hw: hw, prog: prog, srl: srl, cmp: cmp, lg: lg });
 }
 
 // A pupil asks for their own homework (any signed-in school account; returns nothing for accounts without a class).
@@ -3354,6 +3355,19 @@ function cmpLeagueReply_(d) {
     res.top = [];                                                      // the teacher uses the full list
   }
   return out_(res);
+}
+// the pupil's place in this week's league, for the line in "My progress" on the exercise page (10 Dec 2026). Only for pupils who joined;
+// null for everyone else. The whole week table is cached for 5 minutes, so the exercise page does not read the Results again on every visit.
+function cmpHomeLine_(email) {
+  var P = cmpRows_(CMP_PLAYERS, CMP_PLAYERS_HEADER), PM = cmpPlayersMap_(P); if (!PM[email]) return null;
+  var cache = null, T = null; try { cache = CacheService.getScriptCache(); T = JSON.parse(cache.get('cmpWeekLine') || 'null'); } catch (e) {}
+  if (!T || !T.t || !T.t[email]) {
+    var pr = cmpPeriod_('week'), pts = cmpPoints_(PM, pr[0], pr[1]);
+    var list = Object.keys(PM).map(function (e) { return [e, pts[e] || 0]; }).sort(function (a, b) { return b[1] - a[1]; }), place = 0, last = null;
+    T = { of: list.length, t: {} }; list.forEach(function (x, k) { if (x[1] !== last) { place = k + 1; last = x[1]; } T.t[x[0]] = [place, x[1]]; });
+    try { if (cache) cache.put('cmpWeekLine', JSON.stringify(T), 300); } catch (e2) {}
+  }
+  var me = T.t[email]; return me ? { place: me[0], points: me[1], of: T.of } : null;
 }
 // real names from the Roster (teacher views only)
 function cmpNames_() {

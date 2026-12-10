@@ -133,3 +133,9 @@ Built in duel/index.html from files the exercise page already has; the server on
 - **✍️ Spelling** (all units, 70 of 81 Extra levels): "How do you spell 'raca' in English?" – the word and 3 wrong spellings made from it
   (swapped, doubled, dropped letters, ie/ei …). Asked by the Slovene meaning, so a wrong spelling that is another real word is still wrong. 15 s.
 - For Extra topics, Pictures and Sort use the whole topic (no level). Where a unit has too few, the pupil gets a short message.
+
+## The league in "My progress" (the teacher, 10 Dec 2026)
+
+My progress (private, every pupil) and the League (optional, nicknames) stay separate. Only for pupils who joined, pupilhome also sends
+`lg: {place, points, of}` (cmpHomeLine_, the week table cached 5 minutes): the closed "My progress" shows "· 🏆 1st in the league", the
+open one a link "🏆 League this week: 1st of 12 · 36 points →" to the duel page. Pupils who did not join see nothing new.
