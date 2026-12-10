@@ -85,7 +85,7 @@ var UNITS = {
 
 // Change this text whenever the code of doPost changes: the health check compares it with what the published web app answers,
 // so it can tell you that the saved code has not been deployed as a new version yet.
-var CODE_VERSION = '2026-12-10.3';
+var CODE_VERSION = '2026-12-10.4';
 
 // ---------------------------------------------------------------- saving results
 
@@ -3099,6 +3099,8 @@ function rsUsageReply_(d) {
 var CMP_PLAYERS = 'Igralci', CMP_PLAYERS_HEADER = ['E-naslov', 'Razred', 'Vzdevek', 'Pridružen', 'Izstopil', 'Spremenil učitelj', 'Brez povabil'];
 var CMP_MATCHES = 'Tekme', CMP_MATCHES_HEADER = ['ID', 'Ustvarjen', 'Ustvaril', 'Knjiga', 'Enota', 'Naslov', 'Vrsta', 'Vprašanja (JSON)', 'Rok', 'Učitelj'];
 var CMP_TEACH_MAX = 30, CMP_DAY_MAX = 10;   // 10 Dec 2026, the teacher: 10 matches a day (was 5), every one gives points, no limit for the same pair (was 2)
+// question kinds (10 Dec 2026: reading, picture, sort, spell added; the page builds them from the exercise files, the times are set there)
+var CMP_KINDS = ['vocab', 'mixed', 'reading', 'picture', 'sort', 'spell'];
 var CMP_PARTS = 'Tekme_igralci', CMP_PARTS_HEADER = ['ID tekme', 'E-naslov', 'Vloga', 'Stanje', 'Začetek', 'Odgovori', 'Točke', 'Čas (ms)'];
 var CMP_MAX_OPP = 4, CMP_BONUS = [5, 3, 1];
 var CMP_BAD = ['fuck', 'shit', 'sex', 'kurac', 'pizd', 'jeb', 'kurb', 'drek', 'nazi', 'hitler', 'bitch', 'idiot', 'debil', 'peder'];
@@ -3206,10 +3208,18 @@ function cmpLeaveReply_(d) {
   w.P.sh.getRange(w.at + 2, 5).setValue(Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd'));
   return out_({ ok: true });
 }
+// a reading text: like clip_, but the line breaks stay (title, paragraphs); at most 1500 characters
+function cmpText_(v) {
+  var s = String(v == null ? '' : v).replace(/\r/g, '').replace(/[ \t]+/g, ' ').replace(/ *\n */g, '\n').replace(/\n{3,}/g, '\n\n').trim().slice(0, 1500);
+  return /^[=+\-@]/.test(s) ? "'" + s : s;
+}
 function cmpQs_(x) {
-  var qs = (x.qs instanceof Array ? x.qs : []).slice(0, 10).map(function (q) { return { q: clip_(q.q, 200), o: (q.o || []).slice(0, 4).map(function (t) { return clip_(t, 120); }), a: Number(q.a) }; })
+  var qs = (x.qs instanceof Array ? x.qs : []).slice(0, 10).map(function (q) {
+      var o = { q: clip_(q.q, 200), o: (q.o || []).slice(0, 4).map(function (t) { return clip_(t, 120); }), a: Number(q.a) };
+      if (x.kind === 'reading' && q.x) o.x = cmpText_(q.x);             // the reading text shown above the question
+      return o; })
     .filter(function (q) { return q.q && q.o.length >= 2 && q.a >= 0 && q.a < q.o.length; });
-  return qs.length === 10 && ['vocab', 'mixed'].indexOf(x.kind) >= 0 ? qs : null;
+  return qs.length === 10 && CMP_KINDS.indexOf(x.kind) >= 0 ? qs : null;
 }
 function cmpNewId_(C) { var id; do { id = 'T' + Utilities.formatDate(new Date(), TZ, 'yyMMddHHmmss') + Math.floor(Math.random() * 9000 + 1000); } while (C.list.some(function (o) { return o.id === id; })); return id; }
 // d.duel = {opps: [nicknames] (1–4; `opp` = one nickname also works), book, set, title, kind 'vocab'|'mixed', qs: [{q, o: [options], a: index}] × 10}
@@ -3253,7 +3263,7 @@ function cmpStartReply_(d) {
   if (!started) { started = new Date().getTime(); m.C.T.sh.getRange(p.row + 2, 5).setValue(String(started)); }
   var qs = []; try { qs = JSON.parse(o.qs); } catch (e) {}
   var n = o.players.filter(function (q) { return q.state === 'accepted' || q.state === 'played'; }).length;
-  return out_({ ok: true, title: o.title, kind: o.kind, started: started, n: n, qs: qs.map(function (q) { return { q: q.q, o: q.o }; }) });
+  return out_({ ok: true, title: o.title, kind: o.kind, started: started, n: n, qs: qs.map(function (q) { var o = { q: q.q, o: q.o }; if (q.x) o.x = q.x; return o; }) });
 }
 // d.answers = [option index or -1] × 10, d.times = [ms] × 10 (used only if the start time is missing)
 function cmpAnswerReply_(d) {

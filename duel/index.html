@@ -59,6 +59,9 @@
   .msg.err { background: var(--bad-soft); } .msg.ok { background: var(--good-soft); }
   .new { background: var(--warn-soft); }
   .demobar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; background: var(--warn-soft); border: 2px dashed #e0b84c; border-radius: 10px; padding: 8px 12px; margin-top: 10px; font-size: 16px; }
+  .passage { background: var(--card-soft, #f6f3ea); border-left: 4px solid #8fb3e0; border-radius: 8px; padding: 10px 14px; margin: 10px 0; max-height: 46vh; overflow: auto; line-height: 1.5; font-size: 17px; white-space: pre-line; }
+  .q.pic { font-size: 64px; text-align: center; }
+  .opt.pic { font-size: 40px; }
   .big { font-size: 34px; font-weight: 700; text-align: center; margin: 10px 0; }
 </style>
 </head>
@@ -79,6 +82,7 @@
 <script src="../exercises/levels-5.js"></script>
 <script src="../exercises/levels-6.js"></script>
 <script src="../exercises/explain.js"></script>
+<script src="../exercises/deepmaps.js"></script>
 <script src="../exercises/tracking.js"></script>
 <script>
 (() => {
@@ -110,6 +114,14 @@
   const when = ms => { const d = new Date(Number(ms)); return isNaN(d) ? '' : d.toLocaleDateString('sl-SI', { weekday: 'short', day: 'numeric', month: 'numeric' }) + ' ' + d.toLocaleTimeString('sl-SI', { hour: '2-digit', minute: '2-digit' }); };
   const secs = ms => (Math.round(ms / 100) / 10).toFixed(1) + ' s';
 
+  // question kinds: the choice, the seconds per question (reading: longer for the first question of each text) and the message when a unit has too few
+  const KINDS = [['vocab', 'Vocabulary (15 s per question)'], ['mixed', 'Mixed: test, gaps, words (20 s per question)'], ['reading', '📖 Reading: 2 short texts (60 s for the first question of a text, then 25 s)'],
+    ['picture', '🖼️ Pictures (12 s per question)'], ['sort', '🗂️ Sort the words into groups (20 s per question)'], ['spell', '✍️ Spelling (15 s per question)']];
+  const SEC = { vocab: 15, mixed: 20, picture: 12, sort: 20, spell: 15, reading: 25 };
+  const limitOf = (kind, qs, k) => kind === 'reading' && qs[k].x && (k === 0 || qs[k - 1].x !== qs[k].x) ? 60000 : (SEC[kind] || 20) * 1000;
+  const NOQ = { reading: 'There are no reading texts here – choose a unit of a coursebook.', picture: 'Not enough words with pictures here (10 needed). Try "Vocabulary" or another topic.',
+    sort: 'This unit or topic has no word groups yet. Choose another one.', spell: 'Not enough words for spelling here. Choose another unit.' };
+  const MM_ALIAS = { house: 'home', sports: 'sport', technology: 'tech', nature: 'environment' };   // Extra topic -> its Expert map (as on the exercise page)
   // ---------------------------------------------------------------- question sources (the same files as the exercise page)
   const EXTRA = (() => {                                     // Extra practice topics with their levels (as on the exercise page)
     const list = (window.SETS || []).map(s => ({ id: s.id, title: s.title, icon: s.icon, words: s.words || [], sentences: s.sentences || [], levels: null }));
@@ -132,9 +144,10 @@
     window.CLASS_SETS = null;
     await loadScript('../exercises/class-' + id + '.js');
     const units = window.CLASS_SETS || [];
-    for (const f of ['hard-', 'more-', 'more2-']) await loadScript('../exercises/' + f + id + '.js');
+    for (const f of ['hard-', 'more-', 'more2-', 'reading-', 'deepunits-']) await loadScript('../exercises/' + f + id + '.js');
     const toTest = ([q, a, ...w]) => ({ q, options: [a, ...w], answer: a });
     units.forEach(u => {
+      u.reading = (window.READING || {})[u.id] || []; u.deep = (window.DEEPUNITS || {})[u.id] || null;
       u.tests = (u.tests || []).slice();
       (((window.HARD_TESTS || {})[u.id]) || []).forEach(x => u.tests.push(toTest(x)));
       [(window.MORE_SETS || {})[u.id], (window.MORE2_SETS || {})[u.id]].forEach(m => {
@@ -147,7 +160,8 @@
   };
   // 10 questions {q, o: [options], a: index of the right one}
   const mc = (q, right, wrong) => {
-    const o = shuffle([right].concat(shuffle(uniq(wrong).filter(w => w.toLowerCase() !== String(right).toLowerCase())).slice(0, 3)));
+    const seen = new Set([String(right).trim().toLowerCase()]);      // no two choices that differ only by capitals ("Is" / "is")
+    const o = shuffle([right].concat(shuffle(uniq(wrong)).filter(w => !seen.has(w.toLowerCase()) && seen.add(w.toLowerCase())).slice(0, 3)));
     return o.length >= 2 ? { q, o, a: o.indexOf(right) } : null;
   };
   const vocabQs = (words, n) => {
@@ -165,9 +179,71 @@
     return shuffle(S).slice(0, n).map(s => mc(s.text, s.answer, pool)).filter(Boolean);
   };
   const testQs = (tests, n) => shuffle(tests || []).slice(0, n).map(t => mc(t.q, t.answer, t.options)).filter(Boolean);
+  // 🖼️ pictures: "🎂" → the word, or the word → its picture (needs 10 words with different pictures)
+  const picQs = (words, n) => {
+    const seen = new Set(), W = shuffle((words || []).filter(w => w.en && w.pic)).filter(w => { const k = w.pic + '|' + w.en.toLowerCase(); if (seen.has(w.pic) || seen.has(k)) return false; seen.add(w.pic); seen.add(k); return true; });
+    if (W.length < n) return [];
+    return W.slice(0, n).map((w, i) => i % 2 === 0 ? mc(w.pic, w.en, W.map(x => x.en)) : mc('"' + w.en + '" – which picture?', w.pic, W.map(x => x.pic))).filter(Boolean);
+  };
+  // 🗂️ sort the words: the groups of the Expert mind map ("Which word belongs to …?", "Which word does NOT belong to …?")
+  const sortQs = (tree, n) => {
+    if (!tree || !tree.length) return [];
+    const groups = [], walk = (nodes, path) => nodes.forEach(nd => {
+      const here = path.concat(nd.name), all = []; const sub = x => { all.push(...x.items); x.kids.forEach(sub); }; sub(nd);
+      groups.push({ label: here.slice(-2).join(' → '), all: uniq(all), top: here[0] }); walk(nd.kids, here);
+    });
+    walk(tree, []);
+    const out = [];
+    // the wrong answers come only from ANOTHER main branch: "squirrel" is never a wrong answer for "Mammals → Wild mammals"
+    shuffle(groups.filter(g => g.all.length >= 2)).forEach((g, i) => {
+      const inside = new Set(g.all.map(w => w.toLowerCase())), away = uniq(groups.filter(h => h.top !== g.top).flatMap(h => h.all)).filter(w => !inside.has(w.toLowerCase()));
+      if (away.length < 3) return;
+      if (i % 2 === 1 && g.all.length >= 3) out.push(mc('Which word does NOT belong to "' + g.label + '"?', shuffle(away)[0], g.all));
+      else out.push(mc('Which word belongs to "' + g.label + '"?', shuffle(g.all)[0], away));
+    });
+    return uniq(out.filter(Boolean).map(q => q.q)).length < n ? [] : (() => { const S = new Set(); return out.filter(q => q && !S.has(q.q) && S.add(q.q)).slice(0, n); })();
+  };
+  // ✍️ spelling: the right word and three wrong spellings made from it (never a real word of the list)
+  const misspell = (w, bank) => {
+    const v = new Set(), L = w.length, V = { a: 'e', e: 'a', i: 'e', o: 'u', u: 'o', y: 'i' };
+    for (let i = 1; i < L - 1; i++) if (w[i] !== w[i + 1] && /[a-z]/.test(w[i]) && /[a-z]/.test(w[i + 1])) v.add(w.slice(0, i) + w[i + 1] + w[i] + w.slice(i + 2));
+    for (let i = 1; i < L; i++) {
+      const c = w[i];
+      if (/[bcdfglmnprst]/.test(c) && w[i - 1] !== c && w[i + 1] !== c) v.add(w.slice(0, i) + c + c + w.slice(i + 1));
+      if (c === w[i - 1]) v.add(w.slice(0, i) + w.slice(i + 1));
+      if (V[c]) v.add(w.slice(0, i) + V[c] + w.slice(i + 1));
+      if (/[a-z]/.test(c) && L > 4 && i < L - 1) v.add(w.slice(0, i) + w.slice(i + 1));
+    }
+    [['ie', 'ei'], ['ei', 'ie'], ['ph', 'f'], ['c', 'k'], ['k', 'c'], ['ea', 'ee'], ['ou', 'ow'], ['tion', 'shun']].forEach(([a, b]) => { if (w.includes(a)) v.add(w.replace(a, b)); });
+    const B = new Set(bank.map(x => x.toLowerCase()));
+    return shuffle([...v].filter(x => x !== w && !B.has(x.toLowerCase())));
+  };
+  const spellQs = (words, n) => {
+    const bank = (words || []).map(w => String(w.en || '')), seen = new Set();
+    // asked by the Slovene meaning, so a wrong spelling that happens to be another real word (duck → "dock") is still clearly wrong
+    const W = shuffle((words || []).filter(w => w.en && w.sl && /^[a-z][a-z'-]{3,}$/i.test(w.en) && !seen.has(w.en.toLowerCase()) && seen.add(w.en.toLowerCase())));
+    const out = [];
+    for (const w of W) { if (out.length >= n) break; const wrong = misspell(w.en, bank).slice(0, 3); if (wrong.length === 3) out.push(mc('How do you spell "' + w.sl + '" in English?', w.en, wrong)); }
+    return out.length >= n ? out : [];
+  };
+  // 📖 reading: two texts of the unit, 5 questions each (true / false / doesn't say, and one question about the text); the text is shown above
+  const TF = { T: 'True', F: 'False', DS: "Doesn't say" };
+  const readingQs = texts => {
+    const T = (texts || []).filter(t => t.x && (t.tf || []).length >= 3).slice(0, 2); if (T.length < 2) return [];
+    const answers = uniq(T.flatMap(t => (t.q || []).map(x => x[1])));
+    return T.flatMap(t => {
+      const x = t.t + '\n\n' + t.x, qa = shuffle(t.q || []).slice(0, 1).map(([q, a]) => mc(q, a, answers)).filter(Boolean);
+      const tf = shuffle(t.tf).slice(0, 5 - qa.length).map(([q, a]) => { const o = [TF.T, TF.F, TF.DS]; return TF[a] ? { q, o, a: o.indexOf(TF[a]) } : null; }).filter(Boolean);
+      return tf.concat(qa).map(q => Object.assign(q, { x }));
+    });
+  };
   const buildQs = (src, kind) => {
     let qs;
     if (kind === 'vocab') qs = vocabQs(src.words, 10);
+    else if (kind === 'picture') qs = picQs(src.pics || src.words, 10);
+    else if (kind === 'sort') qs = sortQs(src.deep, 10);
+    else if (kind === 'spell') qs = spellQs(src.words, 10);
+    else if (kind === 'reading') qs = readingQs(src.reading);
     else {
       qs = testQs(src.tests, 4).concat(gapQs(src.sentences, src.words, 3));
       qs = qs.concat(vocabQs(src.words, 10 - qs.length));
@@ -328,7 +404,7 @@
     ({ duels: duelsTab, new: newTab, league: leagueTab, me: meTab })[tab](body);
   };
 
-  const KIND = { vocab: 'vocabulary', mixed: 'mixed' };
+  const KIND = { vocab: 'vocabulary', mixed: 'mixed', reading: 'reading', picture: 'pictures', sort: 'sort the words', spell: 'spelling' };
   const MEDAL = ['', '🥇', '🥈', '🥉'];
   // a small ranking / player list of a match
   const rankTable = (players, done) => {
@@ -378,11 +454,14 @@
     (window.CLASSES || []).filter(x => x.ready).forEach(x => src.append(new Option(x.book + ' (' + x.title + '. razred)', x.id)));
     const unit = el('select'), level = el('select');
     [['easy', '🟢 Easy'], ['medium', '🟡 Medium'], ['hard', '🔴 Hard']].forEach(([v, t]) => level.append(new Option(t, v)));
-    const kind = el('select'); kind.append(new Option('Vocabulary (15 s per question)', 'vocab'), new Option('Mixed: test, gaps, words (20 s per question)', 'mixed'));
+    const kind = el('select'); KINDS.forEach(([v, t]) => kind.append(new Option(t, v)));
     const lab = t => el('label', '', t), levelLab = lab('Level');
+    const NOLEVEL = ['picture', 'sort'];                        // these use the whole Extra topic (its pictures, its mind map), whatever the level
+    const showLevel = () => { const on = src.value === 'extra' && !NOLEVEL.includes(kind.value); levelLab.classList.toggle('hidden', !on); level.classList.toggle('hidden', !on); };
+    kind.onchange = showLevel;
     const fill = async () => {
       unit.replaceChildren(); const isX = src.value === 'extra';
-      levelLab.classList.toggle('hidden', !isX); level.classList.toggle('hidden', !isX);
+      showLevel();
       if (isX) EXTRA.forEach(s0 => unit.append(new Option((s0.icon ? s0.icon + ' ' : '') + s0.title, s0.id)));
       else { unit.append(new Option('Loading …', '')); const U = await loadBook(src.value); unit.replaceChildren(); U.forEach(u => unit.append(new Option(u.unit + ' – ' + u.title, u.id))); }
     };
@@ -390,15 +469,16 @@
     const get = out => {
       let source, title, book = src.value, set = unit.value;
       if (book === 'extra') {
-        const s0 = EXTRA.find(x => x.id === set); if (!s0) return null; const lv = (s0.levels || {})[level.value] || (level.value === 'easy' ? s0 : null);
+        const s0 = EXTRA.find(x => x.id === set); if (!s0) return null; const whole = NOLEVEL.includes(kind.value), lv = whole ? s0 : (s0.levels || {})[level.value] || (level.value === 'easy' ? s0 : null);
         if (!lv) { out.append(msg('This topic has no such level.')); return null; }
-        source = { words: lv.words, sentences: lv.sentences, tests: [] }; title = s0.title + ' · ' + level.options[level.selectedIndex].text.replace(/^\S+\s/, ''); set = s0.id + '.' + level.value;
+        source = { words: lv.words, sentences: lv.sentences, tests: [], pics: s0.words, deep: (window.DEEPMAPS || {})[MM_ALIAS[s0.id] || s0.id] };
+        if (whole) title = s0.title; else { title = s0.title + ' · ' + level.options[level.selectedIndex].text.replace(/^\S+\s/, ''); set = s0.id + '.' + level.value; }
       } else {
         const u = (loaded[book] || []).find(x => x.id === set); if (!u) return null;
         source = u; title = (window.CLASSES.find(x => x.id === book) || {}).book + ' · ' + u.unit + ' ' + u.title;
       }
       const qs = buildQs(source, kind.value);
-      if (!qs) { out.append(msg('Not enough questions here. Choose another unit or "Mixed".')); return null; }
+      if (!qs) { out.append(msg(NOQ[kind.value] || 'Not enough questions here. Choose another unit or "Mixed".')); return null; }
       return { book, set, title, kind: kind.value, qs };
     };
     return { nodes: [lab('Book or Extra practice'), src, lab('Unit / topic'), unit, levelLab, level, lab('Questions'), kind], get };
@@ -438,12 +518,13 @@
     if (!j.ok) { main.replaceChildren(msg(errText(j.error))); const b = el('button', 'btn', '← Back'); b.onclick = load; main.append(b); return; }
     const KEY = 'duel.' + id; let st = { ans: [], times: [] };
     try { st = JSON.parse(localStorage.getItem(KEY)) || st; } catch (e) {}
-    const LIMIT = j.kind === 'vocab' ? 15000 : 20000, qs = j.qs;
+    const qs = j.qs, hasL = t => /[a-z]/i.test(t);
+    const passage = x => { const i = x.indexOf('\n\n'), d = el('div', 'passage'); if (i > 0) d.append(el('b', '', x.slice(0, i)), document.createTextNode(x.slice(i))); else d.textContent = x; return d; };
     const card = el('div', 'card'); main.replaceChildren(card);
     const next = () => {
       const k = st.ans.length;
       if (k >= qs.length) return finish();
-      const t0 = Date.now(), bar = el('div', 'timer'), fill = el('div'); bar.append(fill);
+      const LIMIT = limitOf(j.kind, qs, k), t0 = Date.now(), bar = el('div', 'timer'), fill = el('div'); bar.append(fill);
       const opts = el('div', 'opts'); let done = false, tick;
       const answer = i => {
         if (done) return; done = true; clearInterval(tick);
@@ -451,8 +532,8 @@
         try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
         setTimeout(next, 150);
       };
-      qs[k].o.forEach((t, i) => { const b = el('button', 'opt', t); b.onclick = () => answer(i); opts.append(b); });
-      card.replaceChildren(el('div', 'row', ''), bar, el('div', 'q', qs[k].q), opts);
+      qs[k].o.forEach((t, i) => { const b = el('button', 'opt' + (hasL(t) ? '' : ' pic'), t); b.onclick = () => answer(i); opts.append(b); });
+      card.replaceChildren(el('div', 'row', ''), bar, ...(qs[k].x ? [passage(qs[k].x)] : []), el('div', 'q' + (hasL(qs[k].q) ? '' : ' pic'), qs[k].q), opts);
       card.firstChild.append(el('span', 'hint', j.title), el('span', 'spacer'), el('b', '', (k + 1) + ' / ' + qs.length));
       tick = setInterval(() => { const left = LIMIT - (Date.now() - t0); fill.style.width = Math.max(0, left / LIMIT * 100) + '%'; bar.classList.toggle('low', left < 5000); if (left <= 0) answer(-1); }, 100);
     };
@@ -483,7 +564,7 @@
     };
     if (st.ans.length) card.append(el('p', 'hint', 'Continuing (question ' + (st.ans.length + 1) + ').'));
     const go = el('button', 'btn primary', st.ans.length ? '▶ Continue' : '▶ Start – 10 questions'); go.onclick = next;
-    card.append(el('h2', '', (j.n > 2 ? '🏁 Competition (' + j.n + ' players so far)' : '⚔️ Duel') + ': ' + j.title), el('p', '', (j.kind === 'vocab' ? 15 : 20) + ' seconds per question. Right answers count first, then the time.'), go);
+    card.append(el('h2', '', (j.n > 2 ? '🏁 Competition (' + j.n + ' players so far)' : '⚔️ Duel') + ': ' + j.title), el('p', '', (j.kind === 'reading' ? 'Two short texts: 60 seconds for the first question of each text (read it first!), then 25 seconds.' : (SEC[j.kind] || 20) + ' seconds per question.') + ' Right answers count first, then the time.'), go);
   };
 
   // ---------------------------------------------------------------- league

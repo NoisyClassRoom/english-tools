@@ -119,3 +119,17 @@ Nobody is put into a match without agreeing.
 
 - **10 matches a day** per pupil (was 5); all of them give league points. **No limit for the same pair** (was twice a day). Still at most
   3 open matches started by one pupil. The teacher's competitions do not count for these limits.
+
+## More kinds of questions (the teacher, 10 Dec 2026: "All four")
+
+Built in duel/index.html from files the exercise page already has; the server only checks the kind (CMP_KINDS) and keeps a reading text.
+- **📖 Reading** (units only, all 45): the unit's 2 texts (reading-<class>.js), 5 questions each – true / false / doesn't say and one question
+  about the text with the other answers as wrong choices. The text is shown above every question (at most 1500 characters, line breaks
+  kept). 60 s for the first question of each text, then 25 s.
+- **🖼️ Pictures** (31 units, 7 Extra topics): "🎂" → the word, or the word → its picture; 12 s.
+- **🗂️ Sort the words** (all units and Extra topics): the groups of the Expert mind map (deepunits-<class>.js, deepmaps.js): "Which word belongs
+  to …?" / "Which word does NOT belong to …?". Wrong answers come only from ANOTHER main branch (so "squirrel" is never wrong for "Wild
+  mammals"). 20 s.
+- **✍️ Spelling** (all units, 70 of 81 Extra levels): "How do you spell 'raca' in English?" – the word and 3 wrong spellings made from it
+  (swapped, doubled, dropped letters, ie/ei …). Asked by the Slovene meaning, so a wrong spelling that is another real word is still wrong. 15 s.
+- For Extra topics, Pictures and Sort use the whole topic (no level). Where a unit has too few, the pupil gets a short message.
