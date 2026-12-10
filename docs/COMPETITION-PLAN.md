@@ -114,3 +114,8 @@ Nobody is put into a match without agreeing.
 - **Teacher, "➕ New competition":** the teacher picks joined pupils by name or a whole class (at most 30), the questions and how long it
   is open (1–7 days). The pupils still accept or say no ("✉️ Teacher invites you…"); pupils with invitations switched off are left out.
   The teacher does not play. It does not count for the pupils' own daily limits; league points as usual. Tekme column J 'Učitelj' = '1'.
+
+## Limits changed (the teacher, 10 Dec 2026)
+
+- **10 matches a day** per pupil (was 5); all of them give league points. **No limit for the same pair** (was twice a day). Still at most
+  3 open matches started by one pupil. The teacher's competitions do not count for these limits.

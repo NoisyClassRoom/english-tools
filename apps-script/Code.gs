@@ -85,7 +85,7 @@ var UNITS = {
 
 // Change this text whenever the code of doPost changes: the health check compares it with what the published web app answers,
 // so it can tell you that the saved code has not been deployed as a new version yet.
-var CODE_VERSION = '2026-12-10.2';
+var CODE_VERSION = '2026-12-10.3';
 
 // ---------------------------------------------------------------- saving results
 
@@ -3098,7 +3098,7 @@ function rsUsageReply_(d) {
 // always use it).
 var CMP_PLAYERS = 'Igralci', CMP_PLAYERS_HEADER = ['E-naslov', 'Razred', 'Vzdevek', 'Pridružen', 'Izstopil', 'Spremenil učitelj', 'Brez povabil'];
 var CMP_MATCHES = 'Tekme', CMP_MATCHES_HEADER = ['ID', 'Ustvarjen', 'Ustvaril', 'Knjiga', 'Enota', 'Naslov', 'Vrsta', 'Vprašanja (JSON)', 'Rok', 'Učitelj'];
-var CMP_TEACH_MAX = 30;
+var CMP_TEACH_MAX = 30, CMP_DAY_MAX = 10;   // 10 Dec 2026, the teacher: 10 matches a day (was 5), every one gives points, no limit for the same pair (was 2)
 var CMP_PARTS = 'Tekme_igralci', CMP_PARTS_HEADER = ['ID tekme', 'E-naslov', 'Vloga', 'Stanje', 'Začetek', 'Odgovori', 'Točke', 'Čas (ms)'];
 var CMP_MAX_OPP = 4, CMP_BONUS = [5, 3, 1];
 var CMP_BAD = ['fuck', 'shit', 'sex', 'kurac', 'pizd', 'jeb', 'kurb', 'drek', 'nazi', 'hitler', 'bitch', 'idiot', 'debil', 'peder'];
@@ -3228,9 +3228,7 @@ function cmpChallengeReply_(d) {
     var C = cmpMatches_(), today = Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd');
     var mineOpen = C.list.filter(function (o) { return o.creator === w.email && (o.status === 'open' || o.status === 'invite'); }).length;
     var todays = C.list.filter(function (o) { return !o.teacher && o.created.slice(0, 10) === today && o.players.some(function (p) { return p.email === w.email; }); });
-    if (mineOpen >= 3) return out_({ ok: false, error: 'limit_open' }); if (todays.length >= 5) return out_({ ok: false, error: 'limit_day' });
-    var twice = opps.filter(function (e) { return todays.filter(function (o) { return o.players.some(function (p) { return p.email === e; }); }).length >= 2; });
-    if (twice.length) return out_({ ok: false, error: 'limit_pair', who: twice.map(function (e) { return PM[e].nick; }) });
+    if (mineOpen >= 3) return out_({ ok: false, error: 'limit_open' }); if (todays.length >= CMP_DAY_MAX) return out_({ ok: false, error: 'limit_day' });
     var id = cmpNewId_(C), deadline = new Date().getTime() + 2 * 864e5;      // the id is unique, also for two matches in the same second
     C.M.sh.appendRow([id, Utilities.formatDate(new Date(), TZ, 'yyyy-MM-dd HH:mm'), w.email, clip_(x.book, 20), clip_(x.set, 60), clip_(x.title, 80), x.kind, JSON.stringify(qs), String(deadline), '']);
     C.T.sh.appendRow([id, w.email, 'creator', 'accepted', '', '', '', '']);
