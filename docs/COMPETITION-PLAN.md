@@ -139,3 +139,8 @@ Built in duel/index.html from files the exercise page already has; the server on
 My progress (private, every pupil) and the League (optional, nicknames) stay separate. Only for pupils who joined, pupilhome also sends
 `lg: {place, points, of}` (cmpHomeLine_, the week table cached 5 minutes): the closed "My progress" shows "· 🏆 1st in the league", the
 open one a link "🏆 League this week: 1st of 12 · 36 points →" to the duel page. Pupils who did not join see nothing new.
+
+## 20 a day, 90 s for reading (the teacher, 11 Dec 2026)
+
+- **20 matches a day** per pupil (CMP_DAY_MAX; was 10), all with league points, still no limit for the same pair.
+- **Reading:** 90 s for the first question of each text (was 60), then 25 s.

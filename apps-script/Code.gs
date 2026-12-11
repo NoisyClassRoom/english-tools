@@ -85,7 +85,7 @@ var UNITS = {
 
 // Change this text whenever the code of doPost changes: the health check compares it with what the published web app answers,
 // so it can tell you that the saved code has not been deployed as a new version yet.
-var CODE_VERSION = '2026-12-10.5';
+var CODE_VERSION = '2026-12-11.1';
 
 // ---------------------------------------------------------------- saving results
 
@@ -3099,7 +3099,7 @@ function rsUsageReply_(d) {
 // always use it).
 var CMP_PLAYERS = 'Igralci', CMP_PLAYERS_HEADER = ['E-naslov', 'Razred', 'Vzdevek', 'Pridružen', 'Izstopil', 'Spremenil učitelj', 'Brez povabil'];
 var CMP_MATCHES = 'Tekme', CMP_MATCHES_HEADER = ['ID', 'Ustvarjen', 'Ustvaril', 'Knjiga', 'Enota', 'Naslov', 'Vrsta', 'Vprašanja (JSON)', 'Rok', 'Učitelj'];
-var CMP_TEACH_MAX = 30, CMP_DAY_MAX = 10;   // 10 Dec 2026, the teacher: 10 matches a day (was 5), every one gives points, no limit for the same pair (was 2)
+var CMP_TEACH_MAX = 30, CMP_DAY_MAX = 20;   // the teacher: 20 matches a day (11 Dec 2026; was 10, before that 5), every one gives points, no limit for the same pair
 // question kinds (10 Dec 2026: reading, picture, sort, spell added; the page builds them from the exercise files, the times are set there)
 var CMP_KINDS = ['vocab', 'mixed', 'reading', 'picture', 'sort', 'spell'];
 var CMP_PARTS = 'Tekme_igralci', CMP_PARTS_HEADER = ['ID tekme', 'E-naslov', 'Vloga', 'Stanje', 'Začetek', 'Odgovori', 'Točke', 'Čas (ms)'];
