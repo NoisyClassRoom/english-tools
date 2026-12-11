@@ -85,7 +85,7 @@ var UNITS = {
 
 // Change this text whenever the code of doPost changes: the health check compares it with what the published web app answers,
 // so it can tell you that the saved code has not been deployed as a new version yet.
-var CODE_VERSION = '2026-12-11.4';
+var CODE_VERSION = '2026-12-11.5';
 
 // ---------------------------------------------------------------- saving results
 
@@ -3313,12 +3313,16 @@ function cmpPrefsReply_(d) {
 // bonus, so a full tie is not a win), right / asked (answers in the matches played, finished or not)
 function cmpStats_(PM, from, to, list) {
   var st = {}; Object.keys(PM).forEach(function (e) { st[e] = { points: 0, exercises: 0, matches: 0, wins: 0, right: 0, asked: 0 }; });
+  // the same exercise (tab + topic + activity) counts for points once a day, with its best result (11 Dec 2026, the teacher: repeating an
+  // easy quiz must not climb the league); every finished one still counts for Activity
+  var best = {};
   [SHEET, PSHEET].forEach(function (n) {
     var sh = SpreadsheetApp.getActive().getSheetByName(n); if (!sh || sh.getLastRow() < 2) return;
     sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues().forEach(function (r) {
       var e = String(r[1]).toLowerCase(); if (!st[e] || !(r[0] instanceof Date)) return;
       var day = Utilities.formatDate(r[0], TZ, 'yyyy-MM-dd'); if (day < from || day > to || day < PM[e].joined) return;
-      st[e].points += Math.max(0, Math.min(100, Number(r[7]) || 0)); st[e].exercises++;
+      var k = [e, day, n, String(r[5]), String(r[6])].join('|'), v = Math.max(0, Math.min(100, Number(r[7]) || 0));
+      st[e].exercises++; if (v > (best[k] || 0)) { st[e].points += v - (best[k] || 0); best[k] = v; }
     });
   });
   (list || cmpMatches_().list).forEach(function (o) {

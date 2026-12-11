@@ -572,7 +572,7 @@
 
   // ---------------------------------------------------------------- league
   const LTYPES = [['points', '🏆 Points'], ['wins', '🥇 Wins'], ['accuracy', '🎯 Accuracy'], ['active', '🔥 Activity']];
-  const LHELP = { points: 'Points: 1 for every right answer in the exercises (from the day you joined), for every duel or competition you play +2 (Vocabulary, Pictures, Spelling), +3 (Mixed, Sort the words) or +6 (Reading), and for every player you beat: +1 (quick kinds), +1.5 (Mixed, Sort the words) or +3 (Reading).',
+  const LHELP = { points: 'Points: 1 for every right answer in the exercises (from the day you joined; the same exercise counts once a day, with your best result), for every duel or competition you play +2 (Vocabulary, Pictures, Spelling), +3 (Mixed, Sort the words) or +6 (Reading), and for every player you beat: +1 (quick kinds), +1.5 (Mixed, Sort the words) or +3 (Reading).',
     wins: 'Wins: 1st places in duels and competitions.', accuracy: 'Accuracy: % of right answers in your duels and competitions (only players with at least 3).', active: 'Activity: exercises finished + duels and competitions played.' };
   const fmtVal = (type, v) => type === 'accuracy' ? v + ' %' : String(v);
   // the switches above a league table; redraw() is called after a change

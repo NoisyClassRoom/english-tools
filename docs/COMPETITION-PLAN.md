@@ -161,3 +161,9 @@ DATA-PROTECTION (EN, SL): "competitions of up to 10 players, up to 30 when the t
 A quick win still scored too much (+5 for every win). Now: **+1 for every player you beat** (a worse place), × the kind's factor – quick
 kinds ×1, Mixed and Sort the words ×1.5, Reading ×3 (rounded; CMP_WIN / cmpBonus_). The last place and a full tie get nothing. Examples:
 vocabulary duel won 2 + 1 = 3, reading duel won 6 + 3 = 9, a vocabulary competition of 10 won 2 + 9 = 11. No daily cap. Counts for all matches.
+
+## Exercise points once a day per exercise (the teacher, 11 Dec 2026)
+
+Repeating an easy exercise climbed the Points table (1 point per right answer, every time). Now the same exercise – the same tab (Results or
+Puzzles), topic and activity – counts once a day, with the best result of that day. Different exercises still all count; every finished
+exercise still counts for Activity. Applies to the whole league (computed live).
