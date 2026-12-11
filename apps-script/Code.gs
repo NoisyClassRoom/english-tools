@@ -85,7 +85,7 @@ var UNITS = {
 
 // Change this text whenever the code of doPost changes: the health check compares it with what the published web app answers,
 // so it can tell you that the saved code has not been deployed as a new version yet.
-var CODE_VERSION = '2026-12-11.3';
+var CODE_VERSION = '2026-12-11.4';
 
 // ---------------------------------------------------------------- saving results
 
@@ -3095,7 +3095,7 @@ function rsUsageReply_(d) {
 // for up to 30 joined pupils (they still accept; the teacher does not play; 1–7 days; Tekme column J = '1'), and the league has four tables
 // (points, wins, accuracy, activity) for the week, the month or the school year. Hidden tabs: Igralci (players), Tekme (matches), Tekme_igralci (one row per
 // player of a match). League points: right answers in the saved exercise results from the day of joining, + points for every finished match played (by kind, CMP_PLAY),
-// +5 / +3 / +1 for places 1 / 2 / 3 (never for the last place). Switch: script property CMP_ON = 1 (teacher and Roster test pupils can
+// + the place bonus (+1 per player beaten × the kind's factor, cmpBonus_). Switch: script property CMP_ON = 1 (teacher and Roster test pupils can
 // always use it).
 var CMP_PLAYERS = 'Igralci', CMP_PLAYERS_HEADER = ['E-naslov', 'Razred', 'Vzdevek', 'Pridružen', 'Izstopil', 'Spremenil učitelj', 'Brez povabil'];
 var CMP_MATCHES = 'Tekme', CMP_MATCHES_HEADER = ['ID', 'Ustvarjen', 'Ustvaril', 'Knjiga', 'Enota', 'Naslov', 'Vrsta', 'Vprašanja (JSON)', 'Rok', 'Učitelj'];
@@ -3103,10 +3103,13 @@ var CMP_TEACH_MAX = 30, CMP_DAY_MAX = 20;   // the teacher: 20 matches a day (11
 // question kinds (10 Dec 2026: reading, picture, sort, spell added; the page builds them from the exercise files, the times are set there)
 var CMP_KINDS = ['vocab', 'mixed', 'reading', 'picture', 'sort', 'spell'];
 // points for playing a finished match, by kind – about the same per minute (11 Dec 2026, the teacher: quick kinds scored more than reading).
-// The place bonus 5/3/1 is the same for every kind. The league is computed live, so this counts for every match, also those played before.
+// The place bonus (11 Dec 2026, the teacher: a quick win scored too much): +1 for every player you beat (a worse place), × the kind's factor
+// CMP_WIN, rounded – the last place and a full tie get nothing. The league is computed live, so this counts for every match played before too.
 var CMP_PLAY = { vocab: 2, picture: 2, spell: 2, mixed: 3, sort: 3, reading: 6 };
+var CMP_WIN = { vocab: 1, picture: 1, spell: 1, mixed: 1.5, sort: 1.5, reading: 3 };
+function cmpBonus_(kind, beaten) { return Math.round(beaten * (CMP_WIN[kind] || 1)); }
 var CMP_PARTS = 'Tekme_igralci', CMP_PARTS_HEADER = ['ID tekme', 'E-naslov', 'Vloga', 'Stanje', 'Začetek', 'Odgovori', 'Točke', 'Čas (ms)'];
-var CMP_MAX_OPP = 9, CMP_BONUS = [5, 3, 1];   // a pupil invites up to 9 (11 Dec 2026, the teacher: 10 players; was 4)
+var CMP_MAX_OPP = 9;   // a pupil invites up to 9 (11 Dec 2026, the teacher: 10 players; was 4)
 var CMP_BAD = ['fuck', 'shit', 'sex', 'kurac', 'pizd', 'jeb', 'kurb', 'drek', 'nazi', 'hitler', 'bitch', 'idiot', 'debil', 'peder'];
 function cmpOn_() { return PropertiesService.getScriptProperties().getProperty('CMP_ON') === '1'; }
 function cmpRows_(tab, header) {
@@ -3164,8 +3167,7 @@ function cmpMatches_() {
         p.place = prev && prev.score === p.score && prev.time === p.time ? prev.place : k + 1;
         o.ranking.push(p);
       });
-      var worst = played.length ? played[played.length - 1].place : 0;
-      played.forEach(function (p) { p.bonus = p.place < worst ? (CMP_BONUS[p.place - 1] || 0) : 0; });
+      played.forEach(function (p) { p.bonus = cmpBonus_(o.kind, played.filter(function (q) { return q.place > p.place; }).length); });
     }
   });
   return { list: list, M: M, T: T };
@@ -3307,7 +3309,7 @@ function cmpPrefsReply_(d) {
 }
 // league points per player e-mail in [from, to]: right answers in finished activities (from the day of joining) + finished matches
 // statistics per player e-mail in [from, to] (only from the day of joining): points (right answers in finished exercises + CMP_PLAY[kind]
-// per finished match played + 5/3/1 by place), exercises (finished exercises and puzzles), matches (finished matches played), wins (1st place with a
+// per finished match played + the place bonus, cmpBonus_), exercises (finished exercises and puzzles), matches (finished matches played), wins (1st place with a
 // bonus, so a full tie is not a win), right / asked (answers in the matches played, finished or not)
 function cmpStats_(PM, from, to, list) {
   var st = {}; Object.keys(PM).forEach(function (e) { st[e] = { points: 0, exercises: 0, matches: 0, wins: 0, right: 0, asked: 0 }; });

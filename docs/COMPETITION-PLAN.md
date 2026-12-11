@@ -155,3 +155,9 @@ bonus +5 / +3 / +1 is the same for every kind. The league is computed live, so t
 
 A pupil invites **up to 9 opponents** (10 players with the creator; CMP_MAX_OPP, was 4). The teacher's competitions stay at up to 30.
 DATA-PROTECTION (EN, SL): "competitions of up to 10 players, up to 30 when the teacher sets them up" (the teacher chose to update the numbers).
+
+## The place bonus by players beaten (the teacher, 11 Dec 2026)
+
+A quick win still scored too much (+5 for every win). Now: **+1 for every player you beat** (a worse place), × the kind's factor – quick
+kinds ×1, Mixed and Sort the words ×1.5, Reading ×3 (rounded; CMP_WIN / cmpBonus_). The last place and a full tie get nothing. Examples:
+vocabulary duel won 2 + 1 = 3, reading duel won 6 + 3 = 9, a vocabulary competition of 10 won 2 + 9 = 11. No daily cap. Counts for all matches.

@@ -118,7 +118,8 @@
   const KINDS = [['vocab', 'Vocabulary (15 s per question)'], ['mixed', 'Mixed: test, gaps, words (20 s per question)'], ['reading', '📖 Reading: 2 short texts (90 s for the first question of a text, then 25 s)'],
     ['picture', '🖼️ Pictures (12 s per question)'], ['sort', '🗂️ Sort the words into groups (20 s per question)'], ['spell', '✍️ Spelling (15 s per question)']];
   const SEC = { vocab: 15, mixed: 20, picture: 12, sort: 20, spell: 15, reading: 25 };
-  const PLAY = { vocab: 2, picture: 2, spell: 2, mixed: 3, sort: 3, reading: 6 };   // league points for playing, by kind (the same as CMP_PLAY on the server)
+  const PLAY = { vocab: 2, picture: 2, spell: 2, mixed: 3, sort: 3, reading: 6 };
+  const WIN = { vocab: 1, picture: 1, spell: 1, mixed: 1.5, sort: 1.5, reading: 3 };   // the place bonus per player beaten (CMP_WIN on the server)   // league points for playing, by kind (the same as CMP_PLAY on the server)
   const limitOf = (kind, qs, k) => kind === 'reading' && qs[k].x && (k === 0 || qs[k - 1].x !== qs[k].x) ? 90000 : (SEC[kind] || 20) * 1000;
   const NOQ = { reading: 'There are no reading texts here – choose a unit of a coursebook.', picture: 'Not enough words with pictures here (10 needed). Try "Vocabulary" or another topic.',
     sort: 'This unit or topic has no word groups yet. Choose another one.', spell: 'Not enough words for spelling here. Choose another unit.' };
@@ -280,7 +281,7 @@
     const ranked = o => {
       const pl = o.ps.filter(p => p.state === 'played').sort((a, b) => b.score - a.score || a.time - b.time);
       pl.forEach((p, k) => { const prev = pl[k - 1]; p.place = prev && prev.score === p.score && prev.time === p.time ? prev.place : k + 1; });
-      const worst = pl.length ? pl[pl.length - 1].place : 0; pl.forEach(p => { p.bonus = p.place < worst ? ([5, 3, 1][p.place - 1] || 0) : 0; });
+      pl.forEach(p => { p.bonus = Math.round(pl.filter(q => q.place > p.place).length * (WIN[o.kind] || 1)); });
       return pl;
     };
     const othersPlay = o => o.ps.forEach(p => { if (!p.me && p.state === 'accepted') Object.assign(p, { state: 'played', score: rnd(4, 9), time: rnd(30, 80) * 1000 }); });
@@ -570,7 +571,7 @@
 
   // ---------------------------------------------------------------- league
   const LTYPES = [['points', '🏆 Points'], ['wins', '🥇 Wins'], ['accuracy', '🎯 Accuracy'], ['active', '🔥 Activity']];
-  const LHELP = { points: 'Points: 1 for every right answer in the exercises (from the day you joined), for every duel or competition you play +2 (Vocabulary, Pictures, Spelling), +3 (Mixed, Sort the words) or +6 (Reading), and +5 / +3 / +1 for 1st / 2nd / 3rd place (not for the last place).',
+  const LHELP = { points: 'Points: 1 for every right answer in the exercises (from the day you joined), for every duel or competition you play +2 (Vocabulary, Pictures, Spelling), +3 (Mixed, Sort the words) or +6 (Reading), and for every player you beat: +1 (quick kinds), +1.5 (Mixed, Sort the words) or +3 (Reading).',
     wins: 'Wins: 1st places in duels and competitions.', accuracy: 'Accuracy: % of right answers in your duels and competitions (only players with at least 3).', active: 'Activity: exercises finished + duels and competitions played.' };
   const fmtVal = (type, v) => type === 'accuracy' ? v + ' %' : String(v);
   // the switches above a league table; redraw() is called after a change
