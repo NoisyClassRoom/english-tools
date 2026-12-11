@@ -97,7 +97,7 @@
   const ERR = { paused: 'Duels and league are not open yet. / Dvoboji še niso odprti.', nick: 'Choose a nickname of 3–16 letters or digits (no rude words). / Vzdevek: 3–16 črk ali številk.',
     taken: 'This nickname is taken. Choose another one. / Ta vzdevek je že zaseden.', nopupil: 'Only pupils can take part. / Sodelujejo lahko samo učenci.',
     opp: 'This player is not in the game any more. / Tega igralca ni več.', limit_open: 'You already have 3 open challenges. Wait until they are played. / Imaš že 3 odprte izzive.',
-    limit_day: 'That is 20 duels today. Come back tomorrow! / Danes si odigral(a) že 20 dvobojev.', limit_pair: 'You have already played twice today with: / Danes si že dvakrat igral(a) z: ', toomany: 'At most 4 opponents. / Največ 4 nasprotniki.',
+    limit_day: 'That is 20 duels today. Come back tomorrow! / Danes si odigral(a) že 20 dvobojev.', limit_pair: 'You have already played twice today with: / Danes si že dvakrat igral(a) z: ', toomany: 'At most 9 opponents. / Največ 9 nasprotnikov.',
     closed: 'This match is closed. / Ta tekma je zaključena.', notyet: 'Nobody has accepted yet – you can play as soon as someone does. / Nihče še ni sprejel povabila.', accept: 'Accept the invitation first. / Najprej sprejmi povabilo.', notfound: 'Match not found.',
     token: 'Your sign-in ran out. Sign in again. / Prijava je potekla.', data: 'Something went wrong with the questions. Try another unit.', net: 'No connection. Try again. / Ni povezave.', few: 'Choose at least 2 pupils (with invitations on). ' };
   const errText = (e, j) => (ERR[e] || ('Error: ' + e)) + (j && j.who ? j.who.join(', ') : '');
@@ -303,7 +303,7 @@
           if (!o.seen) { o.seen = true; return; }
           o.ps.forEach(p => { if (!p.me && p.state === 'invited') p.state = Math.random() < 0.8 ? 'accepted' : 'declined'; });
           if (meP(o).state === 'played') othersPlay(o); });
-        return { ok: true, on: true, allowed: true, pupil: true, teacher: false, joined: S.joined, nick: S.nick, grade: 7, maxOpp: 4, invites: S.invites, players: players.slice(),
+        return { ok: true, on: true, allowed: true, pupil: true, teacher: false, joined: S.joined, nick: S.nick, grade: 7, maxOpp: 9, invites: S.invites, players: players.slice(),
           duels: S.joined ? S.matches.filter(o => !(meP(o).state === 'declined' && ['invite', 'open'].indexOf(status(o)) < 0)).map(view) : [] };
       }
       if (action === 'cmpjoin') { const n = String(d.nick || '').trim(); if (!/^[A-Za-z0-9ČčŠšŽžĆćĐđ_-]{3,16}$/.test(n)) return { ok: false, error: 'nick' };
@@ -488,7 +488,7 @@
   const newTab = body => {
     const c = el('div', 'card'); body.append(c);
     if (!(me.players || []).length) { c.textContent = 'Nobody else has joined yet. Ask your friends to join!'; return; }
-    const MAX = me.maxOpp || 4, picked = [], chips = el('div', 'chips'), pickInfo = el('div', 'hint');
+    const MAX = me.maxOpp || 9, picked = [], chips = el('div', 'chips'), pickInfo = el('div', 'hint');
     const showPick = () => {
       [...chips.children].forEach(b => { const on = picked.includes(b.dataset.nick); b.classList.toggle('on', on); b.disabled = !on && picked.length >= MAX; });
       pickInfo.textContent = picked.length ? (picked.length === 1 ? '⚔️ A duel with ' + picked[0] : '🏁 A competition of ' + (picked.length + 1) + ': you, ' + picked.join(', ')) : 'Tap 1 player for a duel, or up to ' + MAX + ' for a competition.';

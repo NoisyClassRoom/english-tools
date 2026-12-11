@@ -85,7 +85,7 @@ var UNITS = {
 
 // Change this text whenever the code of doPost changes: the health check compares it with what the published web app answers,
 // so it can tell you that the saved code has not been deployed as a new version yet.
-var CODE_VERSION = '2026-12-11.2';
+var CODE_VERSION = '2026-12-11.3';
 
 // ---------------------------------------------------------------- saving results
 
@@ -3106,7 +3106,7 @@ var CMP_KINDS = ['vocab', 'mixed', 'reading', 'picture', 'sort', 'spell'];
 // The place bonus 5/3/1 is the same for every kind. The league is computed live, so this counts for every match, also those played before.
 var CMP_PLAY = { vocab: 2, picture: 2, spell: 2, mixed: 3, sort: 3, reading: 6 };
 var CMP_PARTS = 'Tekme_igralci', CMP_PARTS_HEADER = ['ID tekme', 'E-naslov', 'Vloga', 'Stanje', 'Začetek', 'Odgovori', 'Točke', 'Čas (ms)'];
-var CMP_MAX_OPP = 4, CMP_BONUS = [5, 3, 1];
+var CMP_MAX_OPP = 9, CMP_BONUS = [5, 3, 1];   // a pupil invites up to 9 (11 Dec 2026, the teacher: 10 players; was 4)
 var CMP_BAD = ['fuck', 'shit', 'sex', 'kurac', 'pizd', 'jeb', 'kurb', 'drek', 'nazi', 'hitler', 'bitch', 'idiot', 'debil', 'peder'];
 function cmpOn_() { return PropertiesService.getScriptProperties().getProperty('CMP_ON') === '1'; }
 function cmpRows_(tab, header) {
@@ -3233,9 +3233,9 @@ function cmpChallengeReply_(d) {
   var x = d.duel || {}, PM = cmpPlayersMap_(w.P), byNick = {};
   Object.keys(PM).forEach(function (e) { byNick[PM[e].nick] = e; });
   var names = (x.opps instanceof Array ? x.opps : x.opp ? [x.opp] : []).map(String), opps = [];
+  if (names.length > CMP_MAX_OPP) return out_({ ok: false, error: 'toomany' });
   names.forEach(function (n) { var e = byNick[n]; if (e && e !== w.email && opps.indexOf(e) < 0) opps.push(e); });
   if (!opps.length || opps.length !== names.length || opps.some(function (e) { return PM[e].noInvites; })) return out_({ ok: false, error: 'opp' });
-  if (opps.length > CMP_MAX_OPP) return out_({ ok: false, error: 'toomany' });
   var qs = cmpQs_(x); if (!qs) return out_({ ok: false, error: 'data' });
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
