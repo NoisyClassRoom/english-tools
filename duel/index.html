@@ -29,6 +29,7 @@
   .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 14px; }
   .tabs button { border: 1px solid var(--line); background: var(--card); padding: 8px 14px; border-radius: 999px; font: inherit; cursor: pointer; }
   .tabs button.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .tabs button.refresh { margin-left: auto; }
   .chips { display: flex; flex-wrap: wrap; gap: 8px; }
   .chip { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font: inherit; font-size: 16px; cursor: pointer; }
   .chip.on { background: var(--accent); border-color: var(--accent); color: #fff; }
@@ -402,6 +403,7 @@
       const b = el('button', tab === id ? 'on' : '', t); if (id === 'duels' && n) b.append(el('span', 'badge', String(n)));
       b.onclick = () => { tab = id; playerView(); }; tabs.append(b);
     });
+    const rf = el('button', 'refresh', '↻ Refresh'); rf.title = 'Load the newest answers and results'; rf.onclick = () => { rf.disabled = true; load(); }; tabs.append(rf);
     main.replaceChildren(tabs, body);
     ({ duels: duelsTab, new: newTab, league: leagueTab, me: meTab })[tab](body);
   };
@@ -447,7 +449,6 @@
       if (d.mine && live && (d.waiting || d.said_no)) box.append(el('div', 'hint', [d.waiting ? '✉️ ' + d.waiting + ' invitation' + (d.waiting > 1 ? 's' : '') + ' waiting for an answer' : '', d.said_no ? d.said_no + ' said no' : ''].filter(Boolean).join(' · ')));
       body.append(box);
     });
-    const r = el('button', 'btn small', '↻ Refresh'); r.style.marginTop = '12px'; r.onclick = load; body.append(r);
   };
 
   // book / unit / level / kind; get(out) returns {book, set, title, kind, qs} or null (with a message in out)
@@ -619,6 +620,7 @@
     const tabs = el('div', 'tabs'), body = el('div');
     [['overview', '👥 Players and matches'], ['new', '➕ New competition'], ['league', '📊 League and classes']].forEach(([id, t]) => {
       const b = el('button', ttab === id ? 'on' : '', t); b.onclick = () => { ttab = id; teacherView(); }; tabs.append(b); });
+    const rf = el('button', 'refresh', '↻ Refresh'); rf.onclick = () => { rf.disabled = true; teacherView(); }; tabs.append(rf);
     main.replaceChildren(head, tabs, body);
     if (ttab === 'new') return teachNew(body, j);
     if (ttab === 'league') return teachLeague(body);
