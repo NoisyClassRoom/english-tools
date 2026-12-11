@@ -144,3 +144,9 @@ open one a link "🏆 League this week: 1st of 12 · 36 points →" to the duel 
 
 - **20 matches a day** per pupil (CMP_DAY_MAX; was 10), all with league points, still no limit for the same pair.
 - **Reading:** 90 s for the first question of each text (was 60), then 25 s.
+
+## Points by kind (the teacher, 11 Dec 2026)
+
+Quick kinds earned more per minute than reading. Points for playing a finished match now depend on the kind (about the same per minute):
+Vocabulary, Pictures, Spelling **+2**; Mixed, Sort the words **+3**; Reading **+6** (CMP_PLAY in Code.gs, PLAY in duel/index.html). The place
+bonus +5 / +3 / +1 is the same for every kind. The league is computed live, so this counts for all matches, also those played before.

@@ -118,6 +118,7 @@
   const KINDS = [['vocab', 'Vocabulary (15 s per question)'], ['mixed', 'Mixed: test, gaps, words (20 s per question)'], ['reading', '📖 Reading: 2 short texts (90 s for the first question of a text, then 25 s)'],
     ['picture', '🖼️ Pictures (12 s per question)'], ['sort', '🗂️ Sort the words into groups (20 s per question)'], ['spell', '✍️ Spelling (15 s per question)']];
   const SEC = { vocab: 15, mixed: 20, picture: 12, sort: 20, spell: 15, reading: 25 };
+  const PLAY = { vocab: 2, picture: 2, spell: 2, mixed: 3, sort: 3, reading: 6 };   // league points for playing, by kind (the same as CMP_PLAY on the server)
   const limitOf = (kind, qs, k) => kind === 'reading' && qs[k].x && (k === 0 || qs[k - 1].x !== qs[k].x) ? 90000 : (SEC[kind] || 20) * 1000;
   const NOQ = { reading: 'There are no reading texts here – choose a unit of a coursebook.', picture: 'Not enough words with pictures here (10 needed). Try "Vocabulary" or another topic.',
     sort: 'This unit or topic has no word groups yet. Choose another one.', spell: 'Not enough words for spelling here. Choose another unit.' };
@@ -431,7 +432,7 @@
       const line = el('div', 'row'), btn = (t, cls, fn) => { const b = el('button', 'btn small' + (cls ? ' ' + cls : ''), t); b.onclick = async () => { b.disabled = true; await fn(); }; line.append(b); };
       const send = async (action, ok) => { const j = await api(action, { id: d.id }); if (!j.ok) alert(errText(j.error)); else if (ok) ok(); load(); };
       if (d.status === 'done') {
-        line.append(el('span', d.myPlace === 1 ? 'won' : '', d.myPlace ? (MEDAL[d.myPlace] || '') + ' You are ' + d.myPlace + '. of ' + d.players.filter(p => p.place).length + (d.myBonus ? ' · +' + d.myBonus + ' points' : '') : 'You did not play.'));
+        line.append(el('span', d.myPlace === 1 ? 'won' : '', d.myPlace ? (MEDAL[d.myPlace] || '') + ' You are ' + d.myPlace + '. of ' + d.players.filter(p => p.place).length + (' · +' + ((PLAY[d.kind] || 2) + (d.myBonus || 0)) + ' points') : 'You did not play.'));
       } else if (d.status === 'declined') line.append(el('span', 'hint', 'Nobody accepted.'));
       else if (d.status === 'expired') line.append(el('span', 'hint', '⌛ Time ran out – no result.'));
       else if (d.myState === 'invited') {
@@ -545,7 +546,7 @@
       if (!r.ok) { load(); return; }
       card.replaceChildren(el('div', 'big', r.score + ' / 10'), el('p', '', '⏱️ ' + secs(r.time)));
       if (r.status === 'done') {
-        card.append(el('div', 'big ' + (r.place === 1 ? 'won' : ''), (MEDAL[r.place] || '') + ' You are ' + r.place + '. of ' + r.ranking.length + (r.bonus ? ' · +' + r.bonus + ' points' : '')));
+        card.append(el('div', 'big ' + (r.place === 1 ? 'won' : ''), (MEDAL[r.place] || '') + ' You are ' + r.place + '. of ' + r.ranking.length + (' · +' + ((PLAY[j.kind] || 2) + (r.bonus || 0)) + ' points')));
         card.append(rankTable(r.ranking.map(x => Object.assign({ state: 'played' }, x)), true));
       } else card.append(el('p', 'hint', 'Now the others play the same questions. You will see the ranking in My matches.'));
       card.append(el('h2', '', 'Check your answers / Preveri odgovore'));
@@ -569,7 +570,7 @@
 
   // ---------------------------------------------------------------- league
   const LTYPES = [['points', '🏆 Points'], ['wins', '🥇 Wins'], ['accuracy', '🎯 Accuracy'], ['active', '🔥 Activity']];
-  const LHELP = { points: 'Points: 1 for every right answer in the exercises (from the day you joined), +2 for every duel or competition you play, +5 / +3 / +1 for 1st / 2nd / 3rd place (not for the last place).',
+  const LHELP = { points: 'Points: 1 for every right answer in the exercises (from the day you joined), for every duel or competition you play +2 (Vocabulary, Pictures, Spelling), +3 (Mixed, Sort the words) or +6 (Reading), and +5 / +3 / +1 for 1st / 2nd / 3rd place (not for the last place).',
     wins: 'Wins: 1st places in duels and competitions.', accuracy: 'Accuracy: % of right answers in your duels and competitions (only players with at least 3).', active: 'Activity: exercises finished + duels and competitions played.' };
   const fmtVal = (type, v) => type === 'accuracy' ? v + ' %' : String(v);
   // the switches above a league table; redraw() is called after a change

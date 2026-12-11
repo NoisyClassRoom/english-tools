@@ -85,7 +85,7 @@ var UNITS = {
 
 // Change this text whenever the code of doPost changes: the health check compares it with what the published web app answers,
 // so it can tell you that the saved code has not been deployed as a new version yet.
-var CODE_VERSION = '2026-12-11.1';
+var CODE_VERSION = '2026-12-11.2';
 
 // ---------------------------------------------------------------- saving results
 
@@ -3094,7 +3094,7 @@ function rsUsageReply_(d) {
 // a pupil can switch invitations off ("Others may invite me", Igralci column G = 'ne'). 10 Dec 2026: the teacher can set up a competition
 // for up to 30 joined pupils (they still accept; the teacher does not play; 1–7 days; Tekme column J = '1'), and the league has four tables
 // (points, wins, accuracy, activity) for the week, the month or the school year. Hidden tabs: Igralci (players), Tekme (matches), Tekme_igralci (one row per
-// player of a match). League points: right answers in the saved exercise results from the day of joining, +2 per finished match played,
+// player of a match). League points: right answers in the saved exercise results from the day of joining, + points for every finished match played (by kind, CMP_PLAY),
 // +5 / +3 / +1 for places 1 / 2 / 3 (never for the last place). Switch: script property CMP_ON = 1 (teacher and Roster test pupils can
 // always use it).
 var CMP_PLAYERS = 'Igralci', CMP_PLAYERS_HEADER = ['E-naslov', 'Razred', 'Vzdevek', 'Pridružen', 'Izstopil', 'Spremenil učitelj', 'Brez povabil'];
@@ -3102,6 +3102,9 @@ var CMP_MATCHES = 'Tekme', CMP_MATCHES_HEADER = ['ID', 'Ustvarjen', 'Ustvaril', 
 var CMP_TEACH_MAX = 30, CMP_DAY_MAX = 20;   // the teacher: 20 matches a day (11 Dec 2026; was 10, before that 5), every one gives points, no limit for the same pair
 // question kinds (10 Dec 2026: reading, picture, sort, spell added; the page builds them from the exercise files, the times are set there)
 var CMP_KINDS = ['vocab', 'mixed', 'reading', 'picture', 'sort', 'spell'];
+// points for playing a finished match, by kind – about the same per minute (11 Dec 2026, the teacher: quick kinds scored more than reading).
+// The place bonus 5/3/1 is the same for every kind. The league is computed live, so this counts for every match, also those played before.
+var CMP_PLAY = { vocab: 2, picture: 2, spell: 2, mixed: 3, sort: 3, reading: 6 };
 var CMP_PARTS = 'Tekme_igralci', CMP_PARTS_HEADER = ['ID tekme', 'E-naslov', 'Vloga', 'Stanje', 'Začetek', 'Odgovori', 'Točke', 'Čas (ms)'];
 var CMP_MAX_OPP = 4, CMP_BONUS = [5, 3, 1];
 var CMP_BAD = ['fuck', 'shit', 'sex', 'kurac', 'pizd', 'jeb', 'kurb', 'drek', 'nazi', 'hitler', 'bitch', 'idiot', 'debil', 'peder'];
@@ -3303,8 +3306,8 @@ function cmpPrefsReply_(d) {
   w.P.sh.getRange(w.at + 2, 7).setValue(d.invites ? '' : 'ne'); return out_({ ok: true, invites: !!d.invites });
 }
 // league points per player e-mail in [from, to]: right answers in finished activities (from the day of joining) + finished matches
-// statistics per player e-mail in [from, to] (only from the day of joining): points (right answers in finished exercises + 2 per finished
-// match played + 5/3/1 by place), exercises (finished exercises and puzzles), matches (finished matches played), wins (1st place with a
+// statistics per player e-mail in [from, to] (only from the day of joining): points (right answers in finished exercises + CMP_PLAY[kind]
+// per finished match played + 5/3/1 by place), exercises (finished exercises and puzzles), matches (finished matches played), wins (1st place with a
 // bonus, so a full tie is not a win), right / asked (answers in the matches played, finished or not)
 function cmpStats_(PM, from, to, list) {
   var st = {}; Object.keys(PM).forEach(function (e) { st[e] = { points: 0, exercises: 0, matches: 0, wins: 0, right: 0, asked: 0 }; });
@@ -3320,7 +3323,7 @@ function cmpStats_(PM, from, to, list) {
     var day = o.created.slice(0, 10); if (day < from || day > to) return;
     o.players.forEach(function (p) { if (st[p.email] && p.state === 'played') { st[p.email].right += p.score || 0; st[p.email].asked += 10; } });
     if (o.status !== 'done') return;
-    o.ranking.forEach(function (p) { var x = st[p.email]; if (!x) return; x.points += 2 + (p.bonus || 0); x.matches++; if (p.place === 1 && p.bonus) x.wins++; });
+    o.ranking.forEach(function (p) { var x = st[p.email]; if (!x) return; x.points += (CMP_PLAY[o.kind] || 2) + (p.bonus || 0); x.matches++; if (p.place === 1 && p.bonus) x.wins++; });
   });
   return st;
 }
