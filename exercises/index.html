@@ -62,6 +62,11 @@
   .q .pic { font-size: 90px; line-height: 1.1; }
   .q .sl { font-size: 30px; font-weight: 600; margin: 6px 0 16px; }
   .q .stem { font-size: 28px; font-weight: 600; margin: 10px 0 20px; line-height: 1.4; }
+  /* Reading (17 Dec 2026): the text stays on top while the pupil answers */
+  .passage { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 12px 16px; text-align: left; white-space: pre-line;
+             max-height: 42vh; overflow: auto; font-size: 18px; line-height: 1.55; margin: 6px 0 14px; }
+  .passage b { display: block; margin-bottom: 4px; }
+  .q .stem.read { font-size: 22px; margin: 6px 0 14px; }
   .choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 10px; }
   .choices .opt { text-align: center; font-size: 22px; }
 
@@ -635,6 +640,7 @@
       await loadOpt('more-' + info.id + '.js');
       await loadOpt('more2-' + info.id + '.js');
       await loadOpt('grammar-' + info.id + '.js');
+      await loadOpt('practice-reading-' + info.id + '.js');       // practice reading texts (not the printed-test texts in reading-<id>.js); only the books that have a file
       await loadOpt('grammarmaps-' + info.id + '.js');            // grammar mind maps and tarsia pairs (only the books that have a file)
       await loadOpt('unitmaps-' + info.id + '.js');
       await loadOpt('deepunits-' + info.id + '.js');               // Expert mind maps of the units: branches, sub-branches, sub-sub-branches (only the books that have a file)                // ready-made mind maps of the units (only the books that have a file)
@@ -643,6 +649,7 @@
         const gr = (window.GRAMMAR || {})[set.id];          // grammar-<id>.js: explanation + quick check
         if (gr) { set.grammar = gr.s; set.gcheck = (gr.c || []).map(toTest); }
         set.gmaps = (window.GMAPS || {})[set.id];
+        set.reading = ((window.PRACTICE_READING || {})[set.id] || []).filter(t => t.x && (t.tf || []).length);
         const hard = (window.HARD_TESTS || {})[set.id];
         if (hard) set.tests2 = hard.map(toTest);
         // more-<id>.js and more2-<id>.js: extra gap sentences, easy and hard test questions
@@ -673,6 +680,7 @@
     { id: 'gap',   icon: '✏️', name: 'Fill the gap', desc: 'Complete the sentences', run: gap, need: s => (s.sentences || []).length },
     { id: 'test',  icon: '📝', name: 'Unit test', desc: 'Grammar check', run: test, need: s => (s.tests || []).length },
     { id: 'test2', icon: '🧠', name: 'Unit test 2', desc: 'A harder test', run: () => test('tests2'), need: s => (s.tests2 || []).length },
+    { id: 'reading', icon: '📰', name: 'Reading', desc: 'Read a text and answer', run: () => reading(), need: s => (s.reading || []).length },
     // puzzles (practice only, not saved in the Results)
     { id: 'wordsearch', icon: '🔍', name: 'Word search', desc: 'Find the hidden words', run: wordsearch, need: s => Puzzles.items(s.words, 3, 10).length >= 5 },
     { id: 'hangman', icon: '🔠', name: 'Hangman', desc: 'Guess the word', run: hangman, need: s => (s.words || []).length >= 5 },
@@ -831,6 +839,42 @@
   }
 
   // ----- quiz -----
+  // ----- Reading (the teacher, 17 Dec 2026): one practice text, its True / False / Doesn't say statements, then its questions as
+  // multiple choice (wrong options = answers from the unit's other questions); no timer; saved like the other activities -----
+  const TFL = { T: 'True', F: 'False', DS: "Doesn't say" };
+  function reading(k) {
+    const T = set.reading || []; if (!T.length) { show('menu'); return; }
+    if (k == null && T.length > 1) {                                   // choose the text
+      const st = stage(); setBar(0); const q = el('div', 'q'); q.append(el('p', 'hint', 'Choose a text / Izberi besedilo'));
+      const box = el('div', 'choices'); T.forEach((t, j) => { const b = el('button', 'opt', t.t); b.onclick = () => reading(j); box.append(b); });
+      q.append(box); st.append(q); return;
+    }
+    const t = T[k || 0], answers = [...new Set(T.flatMap(x => (x.q || []).map(y => y[1])))];
+    const qs = shuffle(t.tf).map(([q, a]) => ({ q, a: TFL[a], o: [TFL.T, TFL.F, TFL.DS], fixed: true })).filter(x => x.a)
+      .concat(shuffle(t.q || []).map(([q, a]) => ({ q, a, o: shuffle([a, ...shuffle(answers.filter(x => x.toLowerCase() !== a.toLowerCase())).slice(0, 2)]) })));
+    let i = 0, score = 0; detail = [];
+    const ask = () => {
+      const x = qs[i], st = stage(), q = el('div', 'q'), pass = el('div', 'passage');
+      pass.append(el('b', '', t.t), document.createTextNode(t.x));
+      q.append(pass, el('p', 'hint', `Question ${i + 1} of ${qs.length}` + (x.fixed ? ' · True, False or Doesn\'t say?' : '')), el('div', 'stem read', x.q));
+      const box = el('div', 'choices');
+      x.o.forEach(o => {
+        const b = el('button', 'opt', o);
+        b.onclick = () => {
+          box.querySelectorAll('button').forEach(y => y.disabled = true);
+          rec(x.q, x.a, o, o === x.a, 90);
+          if (o === x.a) { b.classList.add('done'); score++; }
+          else { b.classList.add('wrong'); [...box.children].find(y => y.textContent === x.a).classList.add('done'); }
+          i++; setBar(i / qs.length);
+          setTimeout(() => i < qs.length ? ask() : finish(score, qs.length, () => reading()), o === x.a ? 900 : 1800);
+        };
+        box.append(b);
+      });
+      q.append(box); st.append(q);
+    };
+    ask();
+  }
+
   function quiz() {
     const qs = pick(set.words, 10, 'quiz'); let i = 0, score = 0; detail = [];
     const ask = () => {

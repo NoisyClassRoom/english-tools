@@ -147,10 +147,10 @@
     window.CLASS_SETS = null;
     await loadScript('../exercises/class-' + id + '.js');
     const units = window.CLASS_SETS || [];
-    for (const f of ['hard-', 'more-', 'more2-', 'reading-', 'deepunits-']) await loadScript('../exercises/' + f + id + '.js');
+    for (const f of ['hard-', 'more-', 'more2-', 'reading-', 'practice-reading-', 'deepunits-']) await loadScript('../exercises/' + f + id + '.js');
     const toTest = ([q, a, ...w]) => ({ q, options: [a, ...w], answer: a });
     units.forEach(u => {
-      u.reading = (window.READING || {})[u.id] || []; u.deep = (window.DEEPUNITS || {})[u.id] || null;
+      u.reading = (window.PRACTICE_READING || {})[u.id] || (window.READING || {})[u.id] || [];   // practice texts first (17 Dec 2026: the test texts stay for tests); the test texts only until a book has practice texts u.deep = (window.DEEPUNITS || {})[u.id] || null;
       u.tests = (u.tests || []).slice();
       (((window.HARD_TESTS || {})[u.id]) || []).forEach(x => u.tests.push(toTest(x)));
       [(window.MORE_SETS || {})[u.id], (window.MORE2_SETS || {})[u.id]].forEach(m => {
