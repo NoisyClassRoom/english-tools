@@ -140,7 +140,7 @@ Object.assign(window.MORE2_SETS, {
       ["I'm bored. I've got ___ to do.", "nothing", "anything", "everything"],
       ["___ is here now, so we can start.", "Everybody", "Nobody", "Anybody"],
       ["I'm playing football ___ Friday evening.", "on", "in", "at"],
-      ["We're going to the cinema ___ the weekend.", "at", "in", "on"],
+      ["We're going to the cinema ___ the weekend.", "at", "in", "by"],
       ["Turn ___ at the corner. (the opposite of right)", "left", "straight", "past"],
       ["Go ___ the bridge. (below it)", "under", "over", "past"]
     ],

@@ -191,8 +191,8 @@ window.CLASS_SETS = [
       { text: "The party is ___ Saturday.",                 answer: "on" },
       { text: "It starts ___ seven o'clock.",               answer: "at" },
       { text: "My birthday is ___ July.",                   answer: "in" },
-      { text: "What are you doing ___ the weekend?",        answer: "at" },
-      { text: "Thank you for the ___! (a gift)",            answer: "present" }
+      { text: "What are you doing ___ the weekend?",        answer: "at", alt: ["on"] },
+      { text: "Thank you for the ___! (a gift)",            answer: "present", alt: ["gift"] }
     ],
     tests: [
       { q: "I ___ a party tomorrow. (arrangement)", options: ["am having", "have", "has"], answer: "am having" },

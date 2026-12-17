@@ -121,7 +121,7 @@ Object.assign(window.MORE_SETS, {
       ["The concert is ___ the 12th of June.", "on"],
       ["The shops open ___ the morning.", "in"],
       ["What time are you ___ me? (call)", "calling"],
-      ["Wow! What a great ___! (a surprise gift)", "present"],
+      ["Wow! What a great ___! (a surprise gift)", "present", "gift"],
       ["We are going to a party ___ Friday night.", "on"]
     ],
     easy: [
@@ -188,7 +188,7 @@ Object.assign(window.MORE_SETS, {
   "dt1u5": {
     gap: [
       ["It ___ a very cold day yesterday.", "was"],
-      ["We ___ very happy with the results.", "were"],
+      ["We ___ very happy with the results.", "were", "are"],
       ["___ the exam difficult? No, it wasn't.", "Was"],
       ["There ___ no tickets left. (negative)", "were", "weren't"],
       ["How ___ cheese do you want?", "much"],

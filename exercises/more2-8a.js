@@ -89,7 +89,7 @@ Object.assign(window.MORE2_SETS, {
       ["Is the girl reading a book? Yes, she ___.", "is"],
       ["She ___ eats her lunch at one o'clock. (every day, 100%)", "always"],
       ["He ___ goes to school on Sunday. (0%)", "never"],
-      ["London is the ___ of the United Kingdom. (the main city)", "capital"],
+      ["London is the ___ of the United Kingdom. (the main city)", "capital", "capital city"],
       ["___ is her favourite film star? Leonardo DiCaprio.", "Who"],
       ["___ does their mother come from? The United States.", "Where"],
       ["___ city is the capital of Argentina? Buenos Aires.", "Which"]
@@ -128,7 +128,7 @@ Object.assign(window.MORE2_SETS, {
       ["Our school year starts ___ September.", "in"],
       ["We swim ___ the summer.", "in"],
       ["I do my homework ___ the evening.", "in"],
-      ["They go to the cinema ___ the weekend.", "at"],
+      ["They go to the cinema ___ the weekend.", "at", "on"],
       ["Mum's birthday is ___ 1st April.", "on"],
       ["He was born ___ 2005.", "in"]
     ],

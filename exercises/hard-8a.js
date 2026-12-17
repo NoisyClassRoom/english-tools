@@ -42,7 +42,7 @@ Object.assign(window.HARD_TESTS, {
     ["Which sentence talks about a plan for the future?", "We're going to the cinema on Friday.", "We go to the cinema.", "We went to the cinema on Friday.", "We were at the cinema."],
     ["My birthday is ___ July. The party is ___ Saturday ___ seven.", "in / on / at", "on / in / at", "in / at / on", "at / on / in"],
     ["Which sentence is correct?", "She's visiting her grandma on Sunday.", "She visiting her grandma on Sunday.", "She's visit her grandma on Sunday.", "She visits her grandma on Sunday now."],
-    ["What are you doing ___ the weekend?", "at", "on", "in", "by"],
+    ["What are you doing ___ the weekend?", "at", "for", "in", "by"],
     ["You write the place where you live on an invitation: the ___ .", "address", "balloon", "roof", "guest"],
     ["Which room do you use to park a car?", "garage", "balcony", "attic", "kitchen"],
     ["A person who comes to your party is a ___ .", "guest", "present", "address", "floor"],
