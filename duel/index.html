@@ -150,7 +150,8 @@
     for (const f of ['hard-', 'more-', 'more2-', 'reading-', 'practice-reading-', 'deepunits-']) await loadScript('../exercises/' + f + id + '.js');
     const toTest = ([q, a, ...w]) => ({ q, options: [a, ...w], answer: a });
     units.forEach(u => {
-      u.reading = (window.PRACTICE_READING || {})[u.id] || (window.READING || {})[u.id] || [];   // practice texts first (17 Dec 2026: the test texts stay for tests); the test texts only until a book has practice texts u.deep = (window.DEEPUNITS || {})[u.id] || null;
+      u.reading = (window.PRACTICE_READING || {})[u.id] || (window.READING || {})[u.id] || [];   // practice texts first (17 Dec 2026: the test texts stay for tests); the test texts only until a book has practice texts
+      u.deep = (window.DEEPUNITS || {})[u.id] || null;
       u.tests = (u.tests || []).slice();
       (((window.HARD_TESTS || {})[u.id]) || []).forEach(x => u.tests.push(toTest(x)));
       [(window.MORE_SETS || {})[u.id], (window.MORE2_SETS || {})[u.id]].forEach(m => {
@@ -259,23 +260,39 @@
   // ---------------------------------------------------------------- the teacher's pupil preview
   // Answers the same actions as the server, from invented players and matches kept in this page only: nothing is sent or saved,
   // and no pupil sees anything. The questions are real (Extra practice: Animals, easy).
-  const makeDemo = () => {
+  const makeDemo = async () => {
     const ex = EXTRA.find(s => s.id === 'animals') || EXTRA[0], lv = (ex.levels || {}).easy || ex;
     const mkQs = () => buildQs({ words: lv.words, sentences: lv.sentences, tests: [] }, 'vocab');
     const title = ex.title + ' · Easy', now = Date.now(), tag = 'demo' + now + '_';
+    // real questions of every kind: Extra practice Animals, and Project 2 (7th grade) Unit 2 Animals for Reading and Mixed
+    const unit = (await loadBook('7bc')).find(u => u.id === 'p2u2') || {};
+    const unitTitle = 'Project 2 · ' + [unit.unit, unit.title].filter(Boolean).join(' ');
+    const SRC = { vocab: [{ words: lv.words, sentences: lv.sentences, tests: [] }, title], picture: [{ words: ex.words, pics: ex.words }, ex.title],
+      sort: [{ deep: (window.DEEPMAPS || {})[MM_ALIAS[ex.id] || ex.id] }, ex.title], spell: [{ words: lv.words }, title], reading: [unit, unitTitle], mixed: [unit, unitTitle] };
+    const qsOf = kind => { const x = SRC[kind]; const qs = x && buildQs(x[0], kind); return qs ? { kind, qs, title: x[1] } : { kind: 'vocab', qs: mkQs(), title }; };
     const players = [['Orel', 8], ['Lisica', 6], ['Medo', 9], ['Sova', 7], ['Jez', 5]].map(([nick, grade]) => ({ nick, grade }));
     const S = { joined: false, nick: '', invites: true, n: 0, matches: [] };
     const rnd = (a, b) => a + Math.floor(Math.random() * (b - a + 1));
-    // a match: {id, creator ('' = me), title, kind, qs, deadline, ps: [{nick, grade, me, state, score, time}]}
-    const add = (creator, ps, qs) => { const o = { id: tag + (++S.n), creator, title, kind: 'vocab', qs: qs || mkQs(), deadline: String(now + 36 * 36e5), ps }; S.matches.unshift(o); return o; };
+    const P = (nick, state, score, time) => Object.assign({ nick, grade: (players.find(p => p.nick === nick) || {}).grade, state }, score == null ? {} : { score, time: time * 1000 });
+    const ME = (state, score, time) => Object.assign({ me: true, state }, score == null ? {} : { score, time: time * 1000 });
+    // a match: {id, creator ('' = me, 'Teacher'), byTeacher, title, kind, qs, deadline, ps: [{nick, grade, me, state, score, time}]}
+    const add = (creator, ps, kind, hours, extra) => { const q = qsOf(kind);
+      const o = Object.assign({ id: tag + (++S.n), creator, title: q.title, kind: q.kind, qs: q.qs, deadline: String(now + (hours == null ? 36 : hours) * 36e5), ps, seen: true }, extra || {});
+      S.matches.unshift(o); return o; };
     const meP = o => o.ps.find(p => p.me);
-    add('Sova', [{ nick: 'Sova', grade: 7, state: 'played', score: 7, time: 41000 }, { nick: 'Jez', grade: 5, state: 'played', score: 8, time: 52800 },
-      { nick: 'Lisica', grade: 6, state: 'declined' }, { me: true, state: 'played', score: 8, time: 45200 }]);
-    add('Orel', [{ nick: 'Orel', grade: 8, state: 'played', score: 8, time: 38400 }, { nick: 'Medo', grade: 9, state: 'invited' }, { me: true, state: 'invited' }]);
+    // the sample matches, oldest first: one of every kind and every state a pupil can see
+    add('', [P('Medo', 'accepted'), ME('played', 7, 58)], 'vocab', -3);                                                 // ⌛ time ran out
+    add('', [P('Orel', 'declined'), P('Medo', 'declined'), ME('accepted')], 'mixed', 20);                               // nobody accepted
+    add('', [P('Lisica', 'played', 6, 50), ME('played', 9, 44)], 'spell', -10);                                         // 🥇 a duel you won
+    add('Sova', [P('Sova', 'played', 7, 41), P('Jez', 'played', 8, 53), P('Lisica', 'declined'), ME('played', 7, 45)], 'picture', -5);   // 🏁 a finished competition (you are 3rd)
+    add('Jez', [P('Jez', 'played', 8, 62), ME('accepted')], 'sort');                                                    // ▶ accepted, your turn to play
+    add('Orel', [P('Orel', 'played', 8, 38), P('Medo', 'invited'), ME('invited')], 'vocab');                            // ✉️ an invitation from a pupil
+    add('Teacher', [P('Lisica', 'accepted'), P('Sova', 'played', 9, 140), P('Orel', 'invited'), ME('invited')], 'reading', 30, { byTeacher: true });   // ✉️ the teacher's competition (Reading)
     const status = o => {
       const others = o.ps.filter(p => o.creator ? p.nick !== o.creator : !p.me), st = (p, x) => p.state === x;
       const played = o.ps.filter(p => st(p, 'played')).length, yes = others.filter(p => st(p, 'accepted') || st(p, 'played')).length;
-      if (others.every(p => st(p, 'declined'))) return 'declined';
+      if (others.length && others.every(p => st(p, 'declined'))) return 'declined';
+      if (Number(o.deadline) < Date.now()) return played >= 2 ? 'done' : 'expired';
       if (!yes) return 'invite';
       return o.ps.some(p => st(p, 'invited') || st(p, 'accepted')) ? 'open' : played >= 2 ? 'done' : 'expired';
     };
@@ -289,7 +306,7 @@
     const view = o => {
       const st = status(o), done = st === 'done', m = meP(o), mine = !o.creator; if (done) ranked(o);
       const shown = o.ps.filter(p => p.me || p.nick === o.creator || p.state === 'accepted' || p.state === 'played');
-      return { id: o.id, mine, creator: o.creator || S.nick, title: o.title, kind: o.kind, status: st, deadline: o.deadline, n: o.ps.length,
+      return { id: o.id, mine, creator: o.creator || S.nick, byTeacher: !!o.byTeacher, title: o.title, kind: o.kind, status: st, deadline: o.deadline, n: o.ps.length,
         myState: m.state, myScore: m.score == null ? null : m.score, myTime: m.time || 0, myPlace: done ? m.place || 0 : 0, myBonus: done ? m.bonus || 0 : 0,
         needsMe: (st === 'invite' || st === 'open') && (m.state === 'invited' || (m.state === 'accepted' && st === 'open')),
         waiting: mine ? o.ps.filter(p => p.state === 'invited').length : 0, said_no: mine ? o.ps.filter(p => p.state === 'declined').length : 0,
@@ -301,7 +318,7 @@
       if (action === 'cmpme') {
         // the preview: in your own matches the invented players answer when you look a second time (↻ Refresh): first they accept,
         // and once you have played, they play too
-        S.matches.forEach(o => { if (o.creator) return;
+        S.matches.forEach(o => { if (o.creator || Number(o.deadline) < Date.now()) return;
           if (!o.seen) { o.seen = true; return; }
           o.ps.forEach(p => { if (!p.me && p.state === 'invited') p.state = Math.random() < 0.8 ? 'accepted' : 'declined'; });
           if (meP(o).state === 'played') othersPlay(o); });
@@ -313,8 +330,9 @@
       if (action === 'cmpleave') { S.joined = false; return { ok: true }; }
       if (action === 'cmpprefs') { S.invites = !!d.invites; return { ok: true, invites: S.invites }; }
       if (action === 'cmpchallenge') { const x = d.duel || {}; if (!(x.opps || []).length) return { ok: false, error: 'opp' };
-        const o = add('', x.opps.map(nk => Object.assign({ state: 'invited' }, players.find(p => p.nick === nk))).concat([{ me: true, state: 'accepted' }]), x.qs);
-        o.title = x.title; o.kind = x.kind; o.seen = false; return { ok: true, id: o.id }; }
+        if (S.matches.filter(m => !m.creator && ['invite', 'open'].includes(status(m))).length >= 3) return { ok: false, error: 'limit_open' };
+        const o = add('', x.opps.map(nk => Object.assign({ state: 'invited' }, players.find(p => p.nick === nk))).concat([{ me: true, state: 'accepted' }]), 'vocab');
+        Object.assign(o, { title: x.title, kind: x.kind, qs: x.qs, seen: false }); return { ok: true, id: o.id }; }
       const o = S.matches.find(m => m.id === d.id); if (!o) return { ok: false, error: 'notfound' };
       const m = meP(o), st = status(o);
       if (action === 'cmpaccept') { if (m.state !== 'invited') return { ok: false, error: 'closed' }; m.state = 'accepted';
@@ -322,7 +340,7 @@
       if (action === 'cmpdecline') { if (m.state !== 'invited') return { ok: false, error: 'closed' }; m.state = 'declined'; return { ok: true }; }
       if (action === 'cmpstart') { if (m.state === 'invited') return { ok: false, error: 'accept' }; if (m.state !== 'accepted') return { ok: false, error: 'closed' };
         if (st !== 'open') return { ok: false, error: 'notyet' };
-        return { ok: true, title: o.title, kind: o.kind, n: o.ps.filter(p => p.state === 'accepted' || p.state === 'played').length, qs: o.qs.map(q => ({ q: q.q, o: q.o })) }; }
+        return { ok: true, title: o.title, kind: o.kind, n: o.ps.filter(p => p.state === 'accepted' || p.state === 'played').length, qs: o.qs.map(q => Object.assign({ q: q.q, o: q.o }, q.x ? { x: q.x } : {})) }; }
       if (action === 'cmpanswer') {
         const score = o.qs.reduce((s2, q, k) => s2 + ((d.answers || [])[k] === q.a ? 1 : 0), 0), time = (d.times || []).reduce((a, b) => a + b, 0);
         Object.assign(m, { state: 'played', score, time });
@@ -345,8 +363,9 @@
     const y = d.getFullYear(), from = period0 === 'year' ? (d.getMonth() >= 8 ? y : y - 1) + '-09-01' : period0 === 'month' ? iso(d).slice(0, 8) + '01' : iso(mon);
     return { ok: true, type: type || 'points', from, to: iso(d), top: rows, me: null };
   };
-  const startDemo = () => {
-    demo = makeDemo(); const inner = demo; tab = 'duels';
+  const startDemo = async () => {
+    main.replaceChildren(el('p', 'hint', 'Loading …'));
+    const inner = await makeDemo(); tab = 'duels';
     demo = async (action, d) => action === 'cmpleague' ? demoLeague(d.period, d.scope, d.type) : inner(action, d);
     const bar = $('#demo'), back = el('button', 'btn small', '← Back to the teacher view');
     back.onclick = () => { demo = null; bar.classList.add('hidden'); tab = 'duels'; load(); };
