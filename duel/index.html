@@ -591,7 +591,7 @@
 
   // ---------------------------------------------------------------- league
   const LTYPES = [['points', '🏆 Points'], ['wins', '🥇 Wins'], ['accuracy', '🎯 Accuracy'], ['active', '🔥 Activity']];
-  const LHELP = { points: 'Points: 1 for every right answer in the exercises (from the day you joined; the same exercise counts once a day, with your best result), for every duel or competition you play +2 (Vocabulary, Pictures, Spelling), +3 (Mixed, Sort the words) or +6 (Reading), and for every player you beat: +1 (quick kinds), +1.5 (Mixed, Sort the words) or +3 (Reading).',
+  const LHELP = { points: 'Points: 1 for every right answer in the exercises, but 1 for a whole Match (from the day you joined; the same exercise counts once a day, with your best result), for every duel or competition you play +2 (Vocabulary, Pictures, Spelling), +3 (Mixed, Sort the words) or +6 (Reading), and for every player you beat: +1 (quick kinds), +1.5 (Mixed, Sort the words) or +3 (Reading).',
     wins: 'Wins: 1st places in duels and competitions.', accuracy: 'Accuracy: % of right answers in your duels and competitions (only players with at least 3).', active: 'Activity: exercises finished + duels and competitions played.' };
   const fmtVal = (type, v) => type === 'accuracy' ? v + ' %' : String(v);
   // the switches above a league table; redraw() is called after a change
@@ -709,21 +709,50 @@
     };
   };
   // the league with real names, and an overview per class
+  const KICON = { vocab: '🔤', mixed: '🧩', reading: '📖', picture: '🖼️', sort: '🗂️', spell: '✍️' };
+  const kindsTxt = k => Object.keys(k || {}).sort((a, b) => k[b] - k[a]).map(x => (KICON[x] || x) + k[x]).join(' ') || '–';
+  const pct = (a, b) => b ? Math.round(a / b * 100) + ' %' : '–';
+  const tableOf = (heads, rows, tips) => {
+    const wrap = el('div'), t = el('table'), hr = el('tr'); wrap.style.overflowX = 'auto';
+    heads.forEach((h, i) => { const th = el('th', '', h); if (tips && tips[i]) th.title = tips[i]; hr.append(th); }); t.append(hr);
+    rows.forEach(r => { const tr = el('tr'); r.forEach(v => tr.append(el('td', '', String(v)))); t.append(tr); });
+    wrap.append(t); return wrap;
+  };
+  // the league with real names: how each score was made, and how each pupil plays the duels; then a summary per class (18 Dec 2026)
   const teachLeague = async body => {
     body.append(leagueSwitches(teacherView, false));
-    const c = el('div', 'card', 'Loading …'), cc = el('div', 'card'); body.append(c, cc);
+    const c = el('div', 'card', 'Loading …'), q = el('div', 'card'), cc = el('div', 'card'); body.append(c, q, cc);
     const j = await api('cmpleague', Object.assign({}, league, { scope: 'school' }));
     if (!j.ok) { c.replaceChildren(msg(errText(j.error))); return; }
-    const A = j.all || [], head = ((LTYPES.find(x => x[0] === j.type) || [])[1] || '').replace(/^\S+\s/, '');
-    const t = el('table'), hr = el('tr'); const act = j.type === 'active'; ['#', 'Name', 'Class', 'Nickname', 'Points', 'Exercises', 'Matches', 'Wins', 'Accuracy'].concat(act ? ['Activity'] : []).forEach(h => hr.append(el('th', '', h))); t.append(hr);
-    A.forEach(x => { const tr = el('tr'); [x.place + '.', x.name, x.cls, x.nick, x.points, x.exercises, x.matches, x.wins, x.accuracy == null ? '–' : x.accuracy + ' %'].concat(act ? [x.value] : []).forEach(v => tr.append(el('td', '', String(v)))); t.append(tr); });
-    c.replaceChildren(el('h2', '', 'League – ' + head + ' · ' + period(j)), A.length ? t : el('p', 'hint', j.type === 'accuracy' ? 'Nobody has played 3 matches in this time yet.' : 'Nothing here yet.'), el('p', 'hint', LHELP[j.type]));
-    // per class (from the points table, so every player is in it)
+    const A = j.all || [], head = ((LTYPES.find(x => x[0] === j.type) || [])[1] || '').replace(/^\S+\s/, ''), act = j.type === 'active', pts = j.type === 'points';
+    c.replaceChildren(el('h2', '', 'League – ' + head + ' · ' + period(j)), A.length ? tableOf(
+      ['#', 'Name', 'Class', 'Nickname'].concat(pts ? [] : [act ? 'Activity' : head], ['Points', 'Exercises', 'Match', 'Duels', 'Bonus', 'Exercises done']),
+      A.map(x => [x.place + '.', x.name, x.cls, x.nick].concat(pts ? [] : [j.type === 'accuracy' ? x.value + ' %' : x.value], [x.points, x.exPts, x.matchPts, x.duelPts, x.bonusPts, x.exercises])),
+      ['', '', '', ''].concat(pts ? [] : [''], ['All league points', 'Points from exercises and puzzles (without Match)', 'Points from Match exercises (1 per finished Match)',
+        'Points from finished duels and competitions (playing + place bonus)', 'Of the duel points: the place bonus for players beaten', 'Finished exercises and puzzles (Activity)']))
+      : el('p', 'hint', j.type === 'accuracy' ? 'Nobody has played 3 matches in this time yet.' : 'Nothing here yet.'),
+      el('p', 'hint', 'Points = Exercises + Match + Duels. ' + LHELP[j.type]));
+    // duels and competitions per pupil (from the points table, so every player is in it)
     const jp = j.type === 'points' ? j : await api('cmpleague', Object.assign({}, league, { scope: 'school', type: 'points' }));
-    const by = {}; (jp.all || []).forEach(x => { const o = by[x.cls] = by[x.cls] || { n: 0, points: 0, exercises: 0, matches: 0, wins: 0 }; o.n++; o.points += x.points; o.exercises += x.exercises; o.matches += x.matches; o.wins += x.wins; });
-    const ct = el('table'), ch = el('tr'); ['Class', 'Players', 'Points', 'Points per player', 'Exercises', 'Matches played', 'Wins'].forEach(h => ch.append(el('th', '', h))); ct.append(ch);
-    Object.keys(by).sort().forEach(k => { const o = by[k], tr = el('tr'); [k, o.n, o.points, Math.round(o.points / o.n * 10) / 10, o.exercises, o.matches, o.wins].forEach(v => tr.append(el('td', '', String(v)))); ct.append(tr); });
-    cc.replaceChildren(el('h2', '', 'By class · ' + period(jp)), Object.keys(by).length ? ct : el('p', 'hint', 'Nothing here yet.'));
+    const P = (jp.all || []).filter(x => x.played).sort((a, b) => b.played - a.played || a.name.localeCompare(b.name));
+    q.replaceChildren(el('h2', '', 'Duels per pupil · ' + period(jp)), P.length ? tableOf(
+      ['Name', 'Class', 'Played', 'Finished', 'Won', 'Lost', 'Accuracy', 's / question', 'Kinds', 'Opponents'],
+      P.map(x => [x.name, x.cls, x.played, x.matches, x.wins, x.losses, x.accuracy == null ? '–' : x.accuracy + ' %', x.secPerQ == null ? '–' : x.secPerQ, kindsTxt(x.kinds), x.opps]),
+      ['', '', 'Duels and competitions played (also those still open)', 'Played and finished (they count for points)', '1st place', 'Finished, not 1st (a tie for 1st is neither)',
+        'Right answers in the duels played', 'Average seconds per question', '🔤 vocabulary · 🧩 mixed · 📖 reading · 🖼️ pictures · 🗂️ sort · ✍️ spelling', 'Different pupils they played against'])
+      : el('p', 'hint', 'Nobody has played a duel in this time yet.'),
+      el('p', 'hint', 'Few opponents with many duels, or very few seconds per question with low accuracy, can mean a pupil is collecting points rather than practising.'));
+    // per class
+    const by = {};
+    (jp.all || []).forEach(x => { const o = by[x.cls] = by[x.cls] || { n: 0, active: 0, points: 0, ex: 0, match: 0, duel: 0, exercises: 0, played: 0, matches: 0, right: 0, kinds: {} };
+      o.n++; if (x.exercises || x.played) o.active++; o.points += x.points; o.ex += x.exPts; o.match += x.matchPts; o.duel += x.duelPts; o.exercises += x.exercises;
+      o.played += x.played; o.matches += x.matches; o.right += x.accuracy == null ? 0 : x.accuracy * x.played; Object.keys(x.kinds || {}).forEach(k => o.kinds[k] = (o.kinds[k] || 0) + x.kinds[k]); });
+    cc.replaceChildren(el('h2', '', 'By class · ' + period(jp)), Object.keys(by).length ? tableOf(
+      ['Class', 'Joined', 'Active', 'Points per player', 'From exercises', 'From Match', 'From duels', 'Exercises done', 'Duels played', 'Accuracy', 'Kinds'],
+      Object.keys(by).sort().map(k => { const o = by[k]; return [k, o.n, o.active, Math.round(o.points / o.n * 10) / 10, pct(o.ex, o.points), pct(o.match, o.points), pct(o.duel, o.points),
+        o.exercises, o.played, o.played ? Math.round(o.right / o.played) + ' %' : '–', kindsTxt(o.kinds)]; }),
+      ['', 'Pupils of the class who joined', 'Joined and did at least one exercise or duel in this time', '', 'Share of the class\'s points', 'Share of the class\'s points', 'Share of the class\'s points', '', 'Duels and competitions played', 'Right answers in the duels played', ''])
+      : el('p', 'hint', 'Nothing here yet.'));
   };
 
   Track.onChange(load);

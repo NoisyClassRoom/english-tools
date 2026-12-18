@@ -85,7 +85,7 @@ var UNITS = {
 
 // Change this text whenever the code of doPost changes: the health check compares it with what the published web app answers,
 // so it can tell you that the saved code has not been deployed as a new version yet.
-var CODE_VERSION = '2026-12-11.5';
+var CODE_VERSION = '2026-12-18.1';
 
 // ---------------------------------------------------------------- saving results
 
@@ -3094,7 +3094,7 @@ function rsUsageReply_(d) {
 // a pupil can switch invitations off ("Others may invite me", Igralci column G = 'ne'). 10 Dec 2026: the teacher can set up a competition
 // for up to 30 joined pupils (they still accept; the teacher does not play; 1–7 days; Tekme column J = '1'), and the league has four tables
 // (points, wins, accuracy, activity) for the week, the month or the school year. Hidden tabs: Igralci (players), Tekme (matches), Tekme_igralci (one row per
-// player of a match). League points: right answers in the saved exercise results from the day of joining, + points for every finished match played (by kind, CMP_PLAY),
+// player of a match). League points: right answers in the saved exercise results from the day of joining (a Match: 1 point, CMP_MATCH_PTS), + points for every finished match played (by kind, CMP_PLAY),
 // + the place bonus (+1 per player beaten × the kind's factor, cmpBonus_). Switch: script property CMP_ON = 1 (teacher and Roster test pupils can
 // always use it).
 var CMP_PLAYERS = 'Igralci', CMP_PLAYERS_HEADER = ['E-naslov', 'Razred', 'Vzdevek', 'Pridružen', 'Izstopil', 'Spremenil učitelj', 'Brez povabil'];
@@ -3108,6 +3108,8 @@ var CMP_KINDS = ['vocab', 'mixed', 'reading', 'picture', 'sort', 'spell'];
 var CMP_PLAY = { vocab: 2, picture: 2, spell: 2, mixed: 3, sort: 3, reading: 6 };
 var CMP_WIN = { vocab: 1, picture: 1, spell: 1, mixed: 1.5, sort: 1.5, reading: 3 };
 function cmpBonus_(kind, beaten) { return Math.round(beaten * (CMP_WIN[kind] || 1)); }
+// a finished Match exercise gives 1 league point, not 1 per pair (18 Dec 2026, the teacher: pupils climbed the league with many quick Matches)
+var CMP_MATCH_PTS = 1;
 var CMP_PARTS = 'Tekme_igralci', CMP_PARTS_HEADER = ['ID tekme', 'E-naslov', 'Vloga', 'Stanje', 'Začetek', 'Odgovori', 'Točke', 'Čas (ms)'];
 var CMP_MAX_OPP = 9;   // a pupil invites up to 9 (11 Dec 2026, the teacher: 10 players; was 4)
 var CMP_BAD = ['fuck', 'shit', 'sex', 'kurac', 'pizd', 'jeb', 'kurb', 'drek', 'nazi', 'hitler', 'bitch', 'idiot', 'debil', 'peder'];
@@ -3310,9 +3312,12 @@ function cmpPrefsReply_(d) {
 // league points per player e-mail in [from, to]: right answers in finished activities (from the day of joining) + finished matches
 // statistics per player e-mail in [from, to] (only from the day of joining): points (right answers in finished exercises + CMP_PLAY[kind]
 // per finished match played + the place bonus, cmpBonus_), exercises (finished exercises and puzzles), matches (finished matches played), wins (1st place with a
-// bonus, so a full tie is not a win), right / asked (answers in the matches played, finished or not)
+// bonus, so a full tie is not a win), right / asked (answers in the matches played, finished or not). For the teacher's report (18 Dec 2026):
+// exPts / matchPts (points from exercises; from Match exercises), playPts / bonusPts (from finished matches: for playing; place bonus), losses (finished,
+// not 1st), time (ms in the matches played), kinds {kind: matches played}, opps {e-mail: 1} (different opponents who played the same match)
 function cmpStats_(PM, from, to, list) {
-  var st = {}; Object.keys(PM).forEach(function (e) { st[e] = { points: 0, exercises: 0, matches: 0, wins: 0, right: 0, asked: 0 }; });
+  var st = {}; Object.keys(PM).forEach(function (e) { st[e] = { points: 0, exercises: 0, matches: 0, wins: 0, right: 0, asked: 0,
+    exPts: 0, matchPts: 0, playPts: 0, bonusPts: 0, losses: 0, time: 0, kinds: {}, opps: {} }; });
   // the same exercise (tab + topic + activity) counts for points once a day, with its best result (11 Dec 2026, the teacher: repeating an
   // easy quiz must not climb the league); every finished one still counts for Activity
   var best = {};
@@ -3321,15 +3326,18 @@ function cmpStats_(PM, from, to, list) {
     sh.getRange(2, 1, sh.getLastRow() - 1, 9).getValues().forEach(function (r) {
       var e = String(r[1]).toLowerCase(); if (!st[e] || !(r[0] instanceof Date)) return;
       var day = Utilities.formatDate(r[0], TZ, 'yyyy-MM-dd'); if (day < from || day > to || day < PM[e].joined) return;
-      var k = [e, day, n, String(r[5]), String(r[6])].join('|'), v = Math.max(0, Math.min(100, Number(r[7]) || 0));
-      st[e].exercises++; if (v > (best[k] || 0)) { st[e].points += v - (best[k] || 0); best[k] = v; }
+      var isMatch = String(r[6]).trim().toLowerCase() === 'match', k = [e, day, n, String(r[5]), String(r[6])].join('|'), v = Math.max(0, Math.min(100, Number(r[7]) || 0));
+      if (isMatch) v = v > 0 ? CMP_MATCH_PTS : 0;
+      st[e].exercises++; if (v > (best[k] || 0)) { var add = v - (best[k] || 0); st[e].points += add; if (isMatch) st[e].matchPts += add; else st[e].exPts += add; best[k] = v; }
     });
   });
   (list || cmpMatches_().list).forEach(function (o) {
     var day = o.created.slice(0, 10); if (day < from || day > to) return;
-    o.players.forEach(function (p) { if (st[p.email] && p.state === 'played') { st[p.email].right += p.score || 0; st[p.email].asked += 10; } });
+    o.players.forEach(function (p) { var x = st[p.email]; if (!x || p.state !== 'played') return; x.right += p.score || 0; x.asked += 10; x.time += p.time || 0;
+      x.kinds[o.kind] = (x.kinds[o.kind] || 0) + 1; o.players.forEach(function (q) { if (q.email !== p.email && q.state === 'played') x.opps[q.email] = 1; }); });
     if (o.status !== 'done') return;
-    o.ranking.forEach(function (p) { var x = st[p.email]; if (!x) return; x.points += (CMP_PLAY[o.kind] || 2) + (p.bonus || 0); x.matches++; if (p.place === 1 && p.bonus) x.wins++; });
+    o.ranking.forEach(function (p) { var x = st[p.email]; if (!x) return; var play = CMP_PLAY[o.kind] || 2; x.points += play + (p.bonus || 0); x.playPts += play; x.bonusPts += p.bonus || 0;
+      x.matches++; if (p.place === 1 && p.bonus) x.wins++; else if (p.place > 1) x.losses++; });
   });
   return st;
 }
@@ -3360,7 +3368,9 @@ function cmpLeagueReply_(d) {
   if (w.teacher) {
     var names = cmpNames_();
     res.all = list.map(function (x) { return { place: x.place, name: names[x.e] || x.e.split('@')[0], nick: x.nick, cls: PM[x.e].cls, value: x.value, points: x.st.points, exercises: x.st.exercises,
-      matches: x.st.matches, wins: x.st.wins, accuracy: x.st.asked ? Math.round(x.st.right / x.st.asked * 100) : null }; });
+      matches: x.st.matches, wins: x.st.wins, accuracy: x.st.asked ? Math.round(x.st.right / x.st.asked * 100) : null,
+      exPts: x.st.exPts, matchPts: x.st.matchPts, duelPts: x.st.playPts + x.st.bonusPts, bonusPts: x.st.bonusPts, losses: x.st.losses, played: x.st.asked / 10,
+      secPerQ: x.st.asked ? Math.round(x.st.time / x.st.asked / 100) / 10 : null, kinds: x.st.kinds, opps: Object.keys(x.st.opps).length }; });
     res.top = [];                                                      // the teacher uses the full list
   }
   return out_(res);
